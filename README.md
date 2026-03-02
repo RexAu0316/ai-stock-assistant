@@ -1,1 +1,0 @@
-# ai-stock-assistant
