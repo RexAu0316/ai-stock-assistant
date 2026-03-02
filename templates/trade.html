@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>模拟交易</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            padding: 20px;
+            max-width: 1400px;
+            margin: auto;
+            background-color: #f5f7fa;
+        }
+        .nav {
+            margin-bottom: 20px;
+            padding: 10px 20px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .nav a {
+            text-decoration: none;
+            color: #1e2a3a;
+            font-weight: 500;
+            padding: 8px 12px;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+        .nav a:hover {
+            background: #f0f3f8;
+            color: #0052cc;
+        }
+        .nav span {
+            color: #64748b;
+            margin-right: auto;
+        }
+        h1 {
+            color: #1e2a3a;
+            font-size: 28px;
+            margin-bottom: 24px;
+        }
+        
+        /* 搜索栏样式 */
+        .search-section {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .search-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e2a3a;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .search-box {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .search-input {
+            flex: 0 0 300px;
+            padding: 14px 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 40px;
+            font-size: 16px;
+            transition: all 0.2s;
+            background: #f8fafc;
+        }
+        .search-input:focus {
+            outline: none;
+            border-color: #0052cc;
+            box-shadow: 0 0 0 3px rgba(0,82,204,0.1);
+            background: white;
+        }
+        .search-button {
+            padding: 14px 28px;
+            background: #0052cc;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .search-button:hover {
+            background: #003d99;
+        }
+        
+        /* 股票卡片网格 */
+        .stock-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .stock-card {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            border: 1px solid #edf2f7;
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .stock-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+            border-color: #cbd5e1;
+        }
+        .stock-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .stock-name {
+            font-weight: 600;
+            font-size: 16px;
+            color: #1e2a3a;
+        }
+        .stock-ticker {
+            background: #eef2f6;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #1e2a3a;
+            letter-spacing: 0.3px;
+        }
+        .stock-price {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1e2a3a;
+            margin-bottom: 4px;
+        }
+        .stock-change {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 16px;
+        }
+        .positive { color: #059669; background: #d1fae5; padding: 2px 10px; border-radius: 20px; display: inline-block; }
+        .negative { color: #b91c1c; background: #fee2e2; padding: 2px 10px; border-radius: 20px; display: inline-block; }
+        .neutral { color: #64748b; background: #f1f5f9; padding: 2px 10px; border-radius: 20px; display: inline-block; }
+        
+        .stock-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .btn-buy, .btn-sell {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-buy {
+            background: #059669;
+            color: white;
+        }
+        .btn-buy:hover {
+            background: #047857;
+        }
+        .btn-sell {
+            background: #dc2626;
+            color: white;
+        }
+        .btn-sell:hover {
+            background: #b91c1c;
+        }
+        .btn-buy:disabled, .btn-sell:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+        }
+        
+        /* 提示信息 */
+        .search-note {
+            color: #64748b;
+            font-size: 13px;
+            margin-top: 12px;
+        }
+        
+        /* 原有的交易面板调整 */
+        .container {
+            display: flex;
+            gap: 24px;
+            flex-wrap: wrap;
+            margin-top: 24px;
+        }
+        .left { flex: 1.2; min-width: 450px; }
+        .right { flex: 0.8; min-width: 350px; }
+        .card {
+            background: white;
+            padding: 24px;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+            border: 1px solid #edf2f7;
+            margin-bottom: 20px;
+        }
+        .card h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e2a3a;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th {
+            text-align: left;
+            padding: 12px 8px;
+            color: #64748b;
+            font-weight: 500;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        td {
+            padding: 12px 8px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .profit { color: #059669; font-weight: 600; }
+        .loss { color: #dc2626; font-weight: 600; }
+        .buy { color: #059669; }
+        .sell { color: #dc2626; }
+        
+        .quick-trade {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 20px;
+        }
+        .quick-trade label {
+            display: block;
+            margin-bottom: 8px;
+            color: #475569;
+            font-weight: 500;
+        }
+        .quick-trade input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 15px;
+            margin-bottom: 16px;
+            background: white;
+        }
+        .trade-message {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 12px;
+            background: #f1f5f9;
+            color: #1e2a3a;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="/">🏠 首页</a>
+        <a href="/profile">👤 个人中心</a>
+        <a href="/trade" style="color:#0052cc; font-weight:600;">📊 模拟交易</a>
+        <a href="/watchlist">📋 自选股</a>
+        <a href="/learn">📚 学习中心</a>
+        <a href="/compare">📊 比较</a>
+        <a href="/logout">🚪 登出</a>
+        <span>👋 欢迎, {{ current_user.username }}</span>
+    </div>
+
+    <h1>📊 模拟交易</h1>
+
+    <!-- 搜索栏区域 -->
+    <div class="search-section">
+        <div class="search-title">
+            <span>🔍 搜索股票</span>
+            <span style="color:#94a3b8; font-size:14px; font-weight:normal;">输入代码后点击搜索或直接按回车</span>
+        </div>
+        <div class="search-box">
+            <input type="text" id="stock-search" class="search-input" placeholder="例如: AAPL, TSLA, MSFT" value="AAPL">
+            <button class="search-button" onclick="searchStocks()">搜索</button>
+        </div>
+        <div class="search-note">
+            💡 点击卡片可直接进行交易操作
+        </div>
+
+        <!-- 股票卡片网格 -->
+        <div id="stock-grid" class="stock-grid">
+            <!-- 动态加载的股票卡片会显示在这里 -->
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 左侧：账户总览和当前持仓 -->
+        <div class="left">
+            <div class="card">
+                <h2>💰 账户总览</h2>
+                <div style="display: flex; justify-content: space-between; background: #f8fafc; padding: 16px; border-radius: 16px;">
+                    <div>
+                        <div style="color:#64748b; margin-bottom:4px;">现金余额</div>
+                        <div style="font-size:28px; font-weight:700;" id="cash">$0.00</div>
+                    </div>
+                    <div>
+                        <div style="color:#64748b; margin-bottom:4px;">持仓市值</div>
+                        <div style="font-size:20px; font-weight:600;" id="holdings-value">$0.00</div>
+                    </div>
+                    <div>
+                        <div style="color:#64748b; margin-bottom:4px;">总资产</div>
+                        <div style="font-size:20px; font-weight:600;" id="total">$0.00</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📋 当前持仓</h2>
+                <table id="holdings-table">
+                    <thead>
+                        <tr>
+                            <th>代码</th>
+                            <th>数量</th>
+                            <th>成本价</th>
+                            <th>现价</th>
+                            <th>市值</th>
+                            <th>盈亏</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+                <div style="margin-top:12px; font-size:13px; color:#94a3b8; text-align:right;">
+                    点击持仓行可快速交易该股票
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：快速下单和交易历史 -->
+        <div class="right">
+            <div class="card">
+                <h2>⚡ 快速下单</h2>
+                <div class="quick-trade">
+                    <label>股票代码</label>
+                    <input type="text" id="trade-ticker" placeholder="AAPL" value="AAPL">
+                    
+                    <label>数量</label>
+                    <input type="number" id="trade-shares" min="1" value="1">
+                    
+                    <div style="display: flex; gap:12px; margin-top:24px;">
+                        <button class="btn-buy" onclick="executeTrade('buy')" style="flex:1;">买入</button>
+                        <button class="btn-sell" onclick="executeTrade('sell')" style="flex:1;">卖出</button>
+                    </div>
+                    
+                    <div id="trade-message" class="trade-message" style="margin-top:16px;">
+                        点击买入或卖出执行交易
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📜 交易历史</h2>
+                <table id="history-table">
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>代码</th>
+                            <th>操作</th>
+                            <th>数量</th>
+                            <th>价格</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+                <div style="margin-top:12px; font-size:13px; color:#94a3b8; text-align:right;">
+                    最近50条记录
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 当前选中的股票（用于快速下单）
+        let selectedTicker = 'AAPL';
+
+        // ========== 搜索功能 ==========
+        async function searchStocks() {
+            const query = document.getElementById('stock-search').value.trim().toUpperCase();
+            if (!query) return;
+            
+            // 显示加载状态
+            const grid = document.getElementById('stock-grid');
+            grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:40px; color:#64748b;">⏳ 加载中...</div>';
+            
+            try {
+                // 这里可以扩展为支持多个股票代码，目前只搜索一个
+                const stockRes = await fetch(`/api/stock/${query}`);
+                const sentRes = await fetch(`/api/sentiment/${query}`);
+                
+                const stockData = await stockRes.json();
+                const sentData = await sentRes.json();
+                
+                // 构建卡片HTML
+                let html = '';
+                const ticker = stockData.ticker;
+                const changeClass = stockData.change >= 0 ? 'positive' : 'negative';
+                const changeSign = stockData.change > 0 ? '+' : '';
+                const sentimentScore = sentData.average_sentiment || 0;
+                let sentimentClass = 'neutral';
+                if (sentimentScore > 0.2) sentimentClass = 'positive';
+                else if (sentimentScore < -0.2) sentimentClass = 'negative';
+                
+                html += `<div class="stock-card" onclick="selectTicker('${ticker}')">
+                    <div class="stock-header">
+                        <span class="stock-name">${stockData.ticker}</span>
+                        <span class="stock-ticker">${stockData.ticker}</span>
+                    </div>
+                    <div class="stock-price">$${stockData.current_price}</div>
+                    <div class="stock-change">
+                        <span class="${changeClass}">${changeSign}${stockData.change} (${stockData.change_percent}%)</span>
+                    </div>
+                    <div style="margin-bottom:12px; font-size:13px;">
+                        市盈率: ${stockData.pe_ratio} · 情感: 
+                        <span class="${sentimentClass}" style="padding:2px 8px; border-radius:12px;">
+                            ${sentimentScore > 0.2 ? '📈 正面' : (sentimentScore < -0.2 ? '📉 负面' : '➖ 中性')} (${sentimentScore})
+                        </span>
+                    </div>
+                    <div class="stock-actions">
+                        <button class="btn-buy" onclick="event.stopPropagation(); quickTrade('${ticker}', 'buy')">买入</button>
+                        <button class="btn-sell" onclick="event.stopPropagation(); quickTrade('${ticker}', 'sell')">卖出</button>
+                    </div>
+                </div>`;
+                
+                grid.innerHTML = html;
+                
+            } catch (e) {
+                grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:#b91c1c;">❌ 未找到股票 "${query}" 或网络错误</div>`;
+                console.error(e);
+            }
+        }
+
+        // 选择股票（填充到快速下单）
+        function selectTicker(ticker) {
+            selectedTicker = ticker;
+            document.getElementById('trade-ticker').value = ticker;
+            document.getElementById('stock-search').value = ticker;
+            // 滚动到快速下单区域
+            document.querySelector('.quick-trade').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // 从卡片快速交易
+        function quickTrade(ticker, action) {
+            selectTicker(ticker);
+            // 可以直接触发交易，但为了用户体验，让用户确认数量后再点按钮
+            document.getElementById('trade-message').innerText = `准备${action === 'buy' ? '买入' : '卖出'} ${ticker}，请在快速下单区输入数量并确认。`;
+        }
+
+        // ========== 原有交易功能 ==========
+        async function loadPortfolio() {
+            const res = await fetch('/api/portfolio');
+            const data = await res.json();
+            document.getElementById('cash').innerText = '$' + data.cash.toFixed(2);
+            
+            let holdingsValue = 0;
+            let tbody = document.querySelector('#holdings-table tbody');
+            tbody.innerHTML = '';
+            
+            data.holdings.forEach(item => {
+                holdingsValue += item.value;
+                const profitClass = item.profit_loss >= 0 ? 'profit' : 'loss';
+                tbody.innerHTML += `<tr onclick="selectTicker('${item.ticker}')" style="cursor:pointer;">
+                    <td><strong>${item.ticker}</strong></td>
+                    <td>${item.shares}</td>
+                    <td>$${item.avg_price}</td>
+                    <td>$${item.current_price}</td>
+                    <td>$${item.value.toFixed(2)}</td>
+                    <td class="${profitClass}">$${item.profit_loss.toFixed(2)}</td>
+                </tr>`;
+            });
+            
+            document.getElementById('holdings-value').innerText = '$' + holdingsValue.toFixed(2);
+            document.getElementById('total').innerText = '$' + data.total_value.toFixed(2);
+        }
+
+        async function loadHistory() {
+            const res = await fetch('/api/transactions');
+            const data = await res.json();
+            let tbody = document.querySelector('#history-table tbody');
+            tbody.innerHTML = '';
+            data.forEach(item => {
+                tbody.innerHTML += `<tr>
+                    <td>${item.timestamp}</td>
+                    <td><strong>${item.ticker}</strong></td>
+                    <td class="${item.type === '买入' ? 'buy' : 'sell'}">${item.type}</td>
+                    <td>${item.shares}</td>
+                    <td>$${item.price.toFixed(2)}</td>
+                </tr>`;
+            });
+        }
+
+        async function executeTrade(action) {
+            const ticker = document.getElementById('trade-ticker').value.trim().toUpperCase();
+            const shares = parseInt(document.getElementById('trade-shares').value);
+            if (!ticker || shares <= 0) return;
+
+            const res = await fetch('/api/trade', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ticker, shares, action })
+            });
+            
+            const data = await res.json();
+            const msgDiv = document.getElementById('trade-message');
+            
+            if (res.ok) {
+                msgDiv.innerText = `✅ ${action === 'buy' ? '买入' : '卖出'} ${shares} 股 ${ticker} 成功！ 剩余现金: $${data.cash}`;
+                msgDiv.style.background = '#d1fae5';
+                msgDiv.style.color = '#065f46';
+                loadPortfolio();
+                loadHistory();
+                // 刷新搜索卡片（如果当前显示的是该股票）
+                if (document.getElementById('stock-search').value.toUpperCase() === ticker) {
+                    searchStocks();
+                }
+            } else {
+                msgDiv.innerText = '❌ 错误：' + data.error;
+                msgDiv.style.background = '#fee2e2';
+                msgDiv.style.color = '#b91c1c';
+            }
+        }
+
+        // 初始化：加载账户数据，并搜索默认股票
+        window.onload = function() {
+            loadPortfolio();
+            loadHistory();
+            searchStocks(); // 默认搜索AAPL
+        };
+
+        // 按回车键搜索
+        document.getElementById('stock-search').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchStocks();
+            }
+        });
+    </script>
+</body>
+</html>

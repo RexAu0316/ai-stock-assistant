@@ -1,0 +1,34 @@
+import os
+import requests
+from dotenv import load_dotenv
+
+load_dotenv()
+
+ALPHA_KEY = os.getenv('ALPHA_VANTAGE_KEY')
+
+def get_alpha_news(ticker, limit=5):
+    if not ALPHA_KEY:
+        return []
+    url = 'https://www.alphavantage.co/query'
+    params = {
+        'function': 'NEWS_SENTIMENT',
+        'tickers': ticker,
+        'apikey': ALPHA_KEY,
+        'limit': limit
+    }
+    try:
+        resp = requests.get(url, params=params, timeout=5)
+        data = resp.json()
+        articles = data.get('feed', [])
+        results = []
+        for art in articles[:limit]:
+            results.append({
+                'title': art['title'],
+                'summary': art.get('summary', ''),
+                'url': art['url'],
+                'published': art['time_published'],
+                'overall_sentiment_score': float(art.get('overall_sentiment_score', 0))
+            })
+        return results
+    except Exception as e:
+        return []

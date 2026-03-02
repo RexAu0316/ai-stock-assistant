@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>登录</title>
+    <style>
+        body { font-family: Arial; padding: 20px; max-width: 400px; margin: auto; }
+        input { width: 100%; padding: 8px; margin: 5px 0; }
+        button { padding: 10px; background: #007bff; color: white; border: none; width: 100%; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h2>登录</h2>
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <div class="error">
+                {% for msg in messages %}<p>{{ msg }}</p>{% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+    <form method="POST">
+        <p>用户名: <input type="text" name="username" required></p>
+        <p>密码: <input type="password" name="password" required></p>
+        <button type="submit">登录</button>
+    </form>
+    <p>没有账号？ <a href="/register">立即注册</a></p>
+    <p><a href="/">返回首页</a></p>
+</body>
+</html>
