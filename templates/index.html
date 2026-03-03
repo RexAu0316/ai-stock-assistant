@@ -29,6 +29,33 @@
         h1 {
             color: #333;
         }
+        .news-section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .news-item {
+            margin-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .news-item:last-child {
+            border-bottom: none;
+        }
+        .news-title {
+            font-weight: bold;
+            color: #007bff;
+            text-decoration: none;
+        }
+        .news-title:hover {
+            text-decoration: underline;
+        }
+        .news-meta {
+            font-size: 0.85em;
+            color: #666;
+        }
         .search-box {
             background: white;
             padding: 20px;
@@ -162,6 +189,12 @@
 
     <h1>📈 AI 股票投顾助手</h1>
 
+    <!-- 新增独立财经新闻区域 -->
+    <div id="market-news" class="news-section">
+        <h2>📰 财经要闻</h2>
+        <div id="market-news-list">加载中...</div>
+    </div>
+
     <div class="search-box">
         <p>输入股票代码（如 AAPL、TSLA、MSFT）：</p>
         <input type="text" id="ticker" placeholder="代码" value="AAPL">
@@ -179,21 +212,50 @@
     {% endif %}
 
     <script>
+        // 加载市场新闻
+        async function loadMarketNews() {
+            const newsDiv = document.getElementById('market-news-list');
+            if (!newsDiv) return;
+            try {
+                const res = await fetch('/api/market-news');
+                const data = await res.json();
+                if (data.news && data.news.length > 0) {
+                    let html = '';
+                    data.news.forEach(item => {
+                        html += `<div class="news-item">
+                                    <a href="${item.url}" target="_blank" class="news-title">${item.title}</a><br>
+                                    <span class="news-meta">${item.source} · ${item.published}</span>
+                                    <p style="margin:5px 0 0; color:#555;">${item.summary ? item.summary.substring(0, 120) + '...' : ''}</p>
+                                </div>`;
+                    });
+                    newsDiv.innerHTML = html;
+                } else {
+                    newsDiv.innerHTML = '<p class="note">暫無相關新聞。</p>';
+                }
+            } catch (e) {
+                newsDiv.innerHTML = '<p class="note">無法加載新聞，請稍後重試。</p>';
+                console.error('Market news error:', e);
+            }
+        }
+
         async function fetchData() {
             const ticker = document.getElementById('ticker').value.trim().toUpperCase();
             const resultDiv = document.getElementById('result');
             resultDiv.innerHTML = '⏳ 加载中...';
 
             try {
-                const [stockRes, sentRes, techRes] = await Promise.all([
+                // 同时获取股票数据、情感分析、技术指标和新闻
+                const [stockRes, sentRes, techRes, newsRes] = await Promise.all([
                     fetch(`/api/stock/${ticker}`),
                     fetch(`/api/sentiment/${ticker}`),
-                    fetch(`/api/technical/${ticker}`)
+                    fetch(`/api/technical/${ticker}`).catch(() => ({ ok: false, json: () => ({ error: true }) })),
+                    fetch(`/api/news/${ticker}`)
                 ]);
-                
+
                 const stockData = await stockRes.json();
                 const sentData = await sentRes.json();
-                const techData = await techRes.json();
+                const techData = techRes.ok ? await techRes.json() : { error: true };
+                const newsData = await newsRes.json();
 
                 let html = `<h2>${stockData.ticker} 实时数据</h2>`;
                 html += `<p>💰 当前价格: $${stockData.current_price}</p>`;
@@ -201,6 +263,7 @@
                 html += `<p>📐 市盈率: <span class="term" title="市盈率 = 股价 / 每股收益，反映估值水平">${stockData.pe_ratio}</span></p>`;
                 if (stockData.note) html += `<p class="note">⚠️ ${stockData.note}</p>`;
 
+                // 新闻情感分析
                 html += `<h3>📰 新闻情感分析 (平均分: ${sentData.average_sentiment})</h3>`;
                 html += '<ul>';
                 sentData.news.forEach(item => {
@@ -212,6 +275,24 @@
                 });
                 html += '</ul>';
 
+                // 财经新闻（新增部分）
+                if (newsData.news && newsData.news.length > 0) {
+                    html += `<h3>📌 最新财经新闻</h3><ul>`;
+                    newsData.news.forEach(item => {
+                        html += `<li style="margin-bottom: 10px;">
+                                    <a href="${item.url}" target="_blank" style="text-decoration: none; color: #007bff;">
+                                        <strong>${item.title}</strong>
+                                    </a><br>
+                                    <span style="font-size: 0.9em; color: #555;">${item.summary ? item.summary.substring(0, 100) + '...' : ''}</span><br>
+                                    <span style="font-size: 0.8em; color: #999;">${item.source} · ${item.published}</span>
+                                </li>`;
+                    });
+                    html += `</ul>`;
+                } else {
+                    html += `<p class="note">暂无相关新闻。</p>`;
+                }
+
+                // 技术指标
                 if (techData && !techData.error) {
                     html += `<h3>📊 技术指标</h3>`;
                     html += `<div class="tech-card">`;
@@ -282,6 +363,7 @@
         }
 
         window.onload = function() {
+            loadMarketNews();  // 新增
             fetchData();
             {% if current_user.is_authenticated %}
             fetchRecommendations();

@@ -1,12 +1,18 @@
 import pandas as pd
-import yfinance as yf
+import data_fetcher  # 使用 data_fetcher 获取历史数据
 
 def get_technical_indicators(ticker):
     try:
-        stock = yf.Ticker(ticker)
-        hist = stock.history(period="2mo")
-        if hist.empty:
+        # 使用 data_fetcher 获取历史数据（已支持多源和重试）
+        dates, closes = data_fetcher.get_historical_data(ticker, period="2mo")
+        if not dates or not closes:
+            print(f"⚠️ 无法获取 {ticker} 的历史数据")
             return None
+        
+        # 创建 DataFrame
+        hist = pd.DataFrame({
+            'Close': closes
+        }, index=pd.to_datetime(dates))
         
         # RSI
         delta = hist['Close'].diff()
@@ -53,6 +59,7 @@ def get_technical_indicators(ticker):
             'explanation': explanation
         }
     except Exception as e:
+        print(f"🔴 技术指标计算失败 ({ticker}): {e}")
         return None
 
 def generate_technical_explanation(price, rsi, macd, signal, hist, ma20, ma50):

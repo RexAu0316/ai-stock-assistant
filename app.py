@@ -8,6 +8,7 @@ import data_fetcher
 import sentiment
 import recommendation
 import technical
+from news_fetcher import fetch_news_for_ticker, get_market_news
 from datetime import datetime, timedelta
 
 load_dotenv()
@@ -139,6 +140,23 @@ def technical_api(ticker):
     if indicators is None:
         return jsonify({'error': '无法获取技术指标'}), 400
     return jsonify(indicators)
+
+@app.route('/api/news/<ticker>')
+def news_api(ticker):
+    """返回指定股票的财经新闻"""
+    news = fetch_news_for_ticker(ticker, limit=5)
+    return jsonify({
+        'ticker': ticker.upper(),
+        'news': news
+    })
+
+@app.route('/api/market-news')
+def market_news_api():
+    """返回市场整体财经新闻"""
+    news = get_market_news(limit=5)
+    return jsonify({
+        'news': news
+    })
 
 @app.route('/api/recommendations')
 @login_required
@@ -333,9 +351,7 @@ def compare_stocks():
 
 # ---------- AI 表现追踪 API ----------
 def log_recommendations(user, recommendations):
-    """记录用户看到的推荐"""
     for rec in recommendations:
-        # 检查是否已经记录过相同的推荐（例如同一用户同一股票在24小时内）
         existing = RecommendationLog.query.filter_by(
             user_id=user.id, 
             ticker=rec['ticker']

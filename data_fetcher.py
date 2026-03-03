@@ -15,12 +15,23 @@ TIINGO_KEY = os.getenv('TIINGO_API_KEY')
 TWELVEDATA_KEY = os.getenv('TWELVEDATA_API_KEY')
 USE_MOCK_DATA = os.getenv('USE_MOCK_DATA', 'false').lower() == 'true'
 
-# 配置 requests 会话，支持重试
+# 代理设置
+HTTP_PROXY = os.getenv('HTTP_PROXY')
+HTTPS_PROXY = os.getenv('HTTPS_PROXY')
+PROXIES = {}
+if HTTP_PROXY:
+    PROXIES['http'] = HTTP_PROXY
+if HTTPS_PROXY:
+    PROXIES['https'] = HTTPS_PROXY
+
+# 配置公共 requests 会话
 session = requests.Session()
+if PROXIES:
+    session.proxies.update(PROXIES)
 retries = Retry(total=2, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504])
 session.mount('https://', HTTPAdapter(max_retries=retries))
 
-# 简单的内存缓存（股票数据，有效期60秒）
+# 内存缓存
 _cache = {}
 CACHE_TTL = 60
 
@@ -69,7 +80,7 @@ def get_stock_info_alpha(ticker):
 def get_stock_info_finnhub(ticker):
     if not FINNHUB_KEY:
         return None
-    url = f'https://finnhub.io/api/v1/quote'
+    url = 'https://finnhub.io/api/v1/quote'
     params = {'symbol': ticker, 'token': FINNHUB_KEY}
     try:
         resp = session.get(url, params=params, timeout=10)
@@ -80,7 +91,6 @@ def get_stock_info_finnhub(ticker):
         price = data['c']
         change = data['d']
         change_percent = data['dp']
-        # Finnhub 的 quote 接口不提供市盈率，可通过另一个接口获取，但暂不实现
         return {
             'ticker': ticker.upper(),
             'current_price': round(price, 2),
@@ -105,7 +115,6 @@ def get_stock_info_tiingo(ticker):
         data = resp.json()
         if not data:
             return None
-        # Tiingo 返回数组，取第一个元素
         item = data[0] if isinstance(data, list) else data
         price = item.get('last')
         prev_close = item.get('prevClose')
@@ -113,7 +122,6 @@ def get_stock_info_tiingo(ticker):
             return None
         change = price - prev_close
         change_percent = (change / prev_close) * 100
-        # 市盈率需要从另一个接口获取，暂不实现
         return {
             'ticker': ticker.upper(),
             'current_price': round(price, 2),
@@ -161,10 +169,16 @@ def get_stock_info_twelve(ticker):
     except Exception as e:
         return None
 
-# ---------- yFinance ----------
+# ---------- yFinance (带代理) ----------
 def get_stock_info_yfinance(ticker):
     try:
-        stock = yf.Ticker(ticker)
+        yf_session = requests.Session()
+        if PROXIES:
+            yf_session.proxies.update(PROXIES)
+        retries = Retry(total=3, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504])
+        yf_session.mount('https://', HTTPAdapter(max_retries=retries))
+        
+        stock = yf.Ticker(ticker, session=yf_session)
         hist = stock.history(period="1d", timeout=10)
         if hist.empty:
             return None
@@ -216,7 +230,7 @@ def get_stock_info_mock(ticker):
         'note': '模拟数据（开发模式）'
     }
 
-# ---------- 主函数 ----------
+# ---------- 主函数：获取实时股价 ----------
 def get_stock_info(ticker):
     ticker = ticker.upper().strip()
     if USE_MOCK_DATA:
@@ -226,7 +240,6 @@ def get_stock_info(ticker):
     if cached:
         return cached
     
-    # 按顺序尝试各个数据源
     sources = [
         get_stock_info_alpha,
         get_stock_info_finnhub,
@@ -250,12 +263,59 @@ def get_stock_info(ticker):
     _set_cache(ticker, info)
     return info
 
-def get_historical_data(ticker, period="1mo"):
+# ---------- 历史数据获取（用于技术指标）----------
+def get_historical_data_twelve(ticker, period="1mo"):
+    if not TWELVEDATA_KEY:
+        return None
+    url = 'https://api.twelvedata.com/time_series'
+    params = {
+        'symbol': ticker,
+        'interval': '1day',
+        'outputsize': 60,
+        'apikey': TWELVEDATA_KEY
+    }
     try:
-        stock = yf.Ticker(ticker)
-        hist = stock.history(period=period)
-        dates = hist.index.strftime('%Y-%m-%d').tolist()
-        closes = hist['Close'].round(2).tolist()
+        resp = session.get(url, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        if data.get('status') != 'ok':
+            return None
+        values = data.get('values', [])
+        if not values:
+            return None
+        dates = [item['datetime'] for item in values][::-1]
+        closes = [float(item['close']) for item in values][::-1]
         return dates, closes
     except Exception as e:
-        return [], []
+        print(f"Twelve Data 历史数据获取失败 ({ticker}): {e}")
+        return None
+
+def get_historical_data(ticker, period="1mo"):
+    # 尝试从 Twelve Data 获取
+    if TWELVEDATA_KEY:
+        result = get_historical_data_twelve(ticker, period)
+        if result:
+            print(f"✅ Twelve Data 历史数据获取成功 for {ticker}")
+            return result
+    
+    # 尝试从 yFinance 获取
+    try:
+        yf_session = requests.Session()
+        if PROXIES:
+            yf_session.proxies.update(PROXIES)
+        retries = Retry(total=3, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504])
+        yf_session.mount('https://', HTTPAdapter(max_retries=retries))
+        stock = yf.Ticker(ticker, session=yf_session)
+        hist = stock.history(period=period)
+        if not hist.empty:
+            dates = hist.index.strftime('%Y-%m-%d').tolist()
+            closes = hist['Close'].round(2).tolist()
+            print(f"✅ yfinance 历史数据获取成功 for {ticker}")
+            return dates, closes
+        else:
+            print(f"⚠️ yfinance 返回空历史数据 for {ticker}")
+    except Exception as e:
+        print(f"🔴 yfinance 历史数据获取失败 ({ticker}): {e}")
+    
+    # 所有数据源失败
+    return [], []
