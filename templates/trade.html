@@ -2,6 +2,8 @@
 <html>
 <head>
     <title>模拟交易</title>
+    <!-- 引入 Chart.js 用于绘图 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
@@ -192,6 +194,22 @@
             margin-top: 12px;
         }
         
+        /* 图表容器 - 放大尺寸 */
+        .chart-container {
+            margin-top: 24px;
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            max-width: 1300px;   /* 放宽宽度 */
+            height: 40. 0px;       /* 增加高度 */
+            width: 100%;
+        }
+        #priceChart {
+            width: 100% !important;
+            height: 100% !important;
+        }
+        
         /* 原有的交易面板调整 */
         .container {
             display: flex;
@@ -278,7 +296,7 @@
         <a href="/learn">📚 学习中心</a>
         <a href="/compare">📊 比较</a>
         <a href="/logout">🚪 登出</a>
-        <span>{{ current_user.username }}</span>
+        <span>👋 欢迎, {{ current_user.username }}</span>
     </div>
 
     <h1>📊 模拟交易</h1>
@@ -300,6 +318,12 @@
         <!-- 股票卡片网格 -->
         <div id="stock-grid" class="stock-grid">
             <!-- 动态加载的股票卡片会显示在这里 -->
+        </div>
+
+        <!-- 股价走势图容器（放大版） -->
+        <div id="chart-container" class="chart-container" style="display: none;">
+            <h2 style="font-size: 18px; margin: 0 0 10px 0;">📈 近一个月股价走势</h2>
+            <canvas id="priceChart"></canvas>
         </div>
     </div>
 
@@ -391,6 +415,7 @@
     <script>
         // 当前选中的股票（用于快速下单）
         let selectedTicker = 'AAPL';
+        let priceChart = null; // Chart 实例
 
         // ========== 搜索功能 ==========
         async function searchStocks() {
@@ -402,12 +427,16 @@
             grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:40px; color:#64748b;">⏳ 加载中...</div>';
             
             try {
-                // 这里可以扩展为支持多个股票代码，目前只搜索一个
-                const stockRes = await fetch(`/api/stock/${query}`);
-                const sentRes = await fetch(`/api/sentiment/${query}`);
-                
+                // 同时获取股票数据和情感分析
+                const [stockRes, sentRes, histRes] = await Promise.all([
+                    fetch(`/api/stock/${query}`),
+                    fetch(`/api/sentiment/${query}`),
+                    fetch(`/api/historical/${query}`).catch(() => ({ ok: false })) // 历史数据可能失败，但不影响卡片
+                ]);
+
                 const stockData = await stockRes.json();
                 const sentData = await sentRes.json();
+                const histData = histRes.ok ? await histRes.json() : null;
                 
                 // 构建卡片HTML
                 let html = '';
@@ -442,10 +471,70 @@
                 
                 grid.innerHTML = html;
                 
+                // 更新图表
+                if (histData && histData.dates && histData.closes) {
+                    updateChart(histData.dates, histData.closes, ticker);
+                } else {
+                    // 隐藏图表
+                    document.getElementById('chart-container').style.display = 'none';
+                }
+                
             } catch (e) {
                 grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:#b91c1c;">❌ 未找到股票 "${query}" 或网络错误</div>`;
                 console.error(e);
             }
+        }
+
+        // 更新股价走势图
+        function updateChart(dates, closes, ticker) {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            const container = document.getElementById('chart-container');
+            
+            // 如果已有图表，销毁重建
+            if (priceChart) {
+                priceChart.destroy();
+            }
+            
+            priceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: `${ticker} 收盘价 (USD)`,
+                        data: closes,
+                        borderColor: '#0052cc',
+                        backgroundColor: 'rgba(0, 82, 204, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#0052cc',
+                        tension: 0.1,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,  // 让图表填满容器
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: { boxWidth: 15 }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            ticks: { maxTicksLimit: 8 } // 适当增加标签数量
+                        },
+                        y: {
+                            display: true,
+                            ticks: { callback: value => '$' + value }
+                        }
+                    }
+                }
+            });
+            
+            container.style.display = 'block';
         }
 
         // 选择股票（填充到快速下单）
@@ -460,7 +549,6 @@
         // 从卡片快速交易
         function quickTrade(ticker, action) {
             selectTicker(ticker);
-            // 可以直接触发交易，但为了用户体验，让用户确认数量后再点按钮
             document.getElementById('trade-message').innerText = `准备${action === 'buy' ? '买入' : '卖出'} ${ticker}，请在快速下单区输入数量并确认。`;
         }
 

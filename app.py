@@ -394,6 +394,15 @@ def ai_stats():
         'avg_confidence': avg_conf
     })
 
+@app.route('/api/historical/<ticker>')
+def historical_api(ticker):
+    """返回股票的历史收盘价（用于图表）"""
+    dates, closes = data_fetcher.get_historical_data(ticker, period="1mo")
+    return jsonify({
+        'ticker': ticker.upper(),
+        'dates': dates,
+        'closes': closes
+    })
 # ---------- 启动 ----------
 if __name__ == '__main__':
     with app.app_context():
