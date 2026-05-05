@@ -7,16 +7,10 @@ load_dotenv()
 ALPHA_KEY = os.getenv('ALPHA_VANTAGE_KEY')
 
 def get_alpha_news(ticker, limit=5):
-    """从 Alpha Vantage 获取特定股票的新闻"""
     if not ALPHA_KEY:
         return []
     url = 'https://www.alphavantage.co/query'
-    params = {
-        'function': 'NEWS_SENTIMENT',
-        'tickers': ticker,
-        'apikey': ALPHA_KEY,
-        'limit': limit
-    }
+    params = {'function': 'NEWS_SENTIMENT', 'tickers': ticker, 'apikey': ALPHA_KEY, 'limit': limit}
     try:
         resp = requests.get(url, params=params, timeout=5)
         data = resp.json()
@@ -31,20 +25,14 @@ def get_alpha_news(ticker, limit=5):
                 'overall_sentiment_score': float(art.get('overall_sentiment_score', 0))
             })
         return results
-    except Exception as e:
+    except Exception:
         return []
 
 def get_market_news(limit=5):
-    """获取市场整体新闻（不指定股票）"""
     if not ALPHA_KEY:
         return []
     url = 'https://www.alphavantage.co/query'
-    params = {
-        'function': 'NEWS_SENTIMENT',
-        'topics': 'financial_markets',  # 可选主题
-        'apikey': ALPHA_KEY,
-        'limit': limit
-    }
+    params = {'function': 'NEWS_SENTIMENT', 'topics': 'financial_markets', 'apikey': ALPHA_KEY, 'limit': limit}
     try:
         resp = requests.get(url, params=params, timeout=5)
         data = resp.json()
@@ -59,11 +47,10 @@ def get_market_news(limit=5):
                 'source': 'Alpha Vantage'
             })
         return results
-    except Exception as e:
+    except Exception:
         return []
 
 def fetch_news_for_ticker(ticker, limit=5):
-    """获取指定股票的新闻列表（简化格式，用于查询页面）"""
     news_items = []
     alpha_news = get_alpha_news(ticker, limit)
     if alpha_news:

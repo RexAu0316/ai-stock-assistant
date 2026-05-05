@@ -1,172 +1,119 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>AI Stock Assistant</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            padding: 20px;
-            max-width: 900px;
-            margin: auto;
-            background-color: #fafafa;
+        /* 页面特有样式（仅补充，无覆盖） */
+        .news-item { margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; }
+        .news-title { font-weight: bold; color: var(--primary); text-decoration: none; }
+        .news-meta { font-size: 0.75rem; color: var(--text-muted); }
+        .rec-item { border-bottom: 1px solid var(--border); padding: 1rem 0; }
+        .rec-item:last-child { border-bottom: none; }
+        .sentiment-badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; }
+        .sentiment-badge.positive { background: var(--positive-bg); color: var(--positive); }
+        .sentiment-badge.negative { background: var(--negative-bg); color: var(--negative); }
+        .sentiment-badge.neutral { background: var(--hover-bg); color: var(--neutral); }
+        .confidence-bar { height: 6px; background: var(--hover-bg); border-radius: 3px; margin: 5px 0; width: 100%; }
+        .confidence-fill { height: 6px; background: var(--primary); border-radius: 3px; width: 0%; }
+        .tech-card { background: var(--hover-bg); padding: 1rem; border-radius: 0.75rem; margin-top: 1rem; }
+        .search-box { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .search-box input { flex: 1; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 2rem; background: var(--bg-secondary); color: var(--text-primary); }
+        .search-box input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.2); }
+        .search-box button { background: var(--primary); color: white; border: none; border-radius: 2rem; padding: 0.75rem 1.5rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+        .search-box button:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        details { margin-top: 0.5rem; padding: 0.5rem; border-radius: 0.5rem; background: var(--hover-bg); }
+        summary { font-weight: 600; cursor: pointer; color: var(--primary); }
+
+        .chat-widget {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
         }
-        .nav {
-            margin-bottom: 20px;
-            padding: 10px 15px;
-            background: #ffffff;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        .nav a {
-            margin-right: 15px;
-            text-decoration: none;
-            color: #333;
-            font-weight: 500;
-        }
-        .nav a:hover {
-            color: #007bff;
-        }
-        h1 {
-            color: #333;
-        }
-        .news-section {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
-        }
-        .news-item {
-            margin-bottom: 15px;
-            border-bottom: 1px solid #eee;
-            padding-bottom: 10px;
-        }
-        .news-item:last-child {
-            border-bottom: none;
-        }
-        .news-title {
-            font-weight: bold;
-            color: #007bff;
-            text-decoration: none;
-        }
-        .news-title:hover {
-            text-decoration: underline;
-        }
-        .news-meta {
-            font-size: 0.85em;
-            color: #666;
-        }
-        .search-box {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
-        }
-        input {
-            padding: 8px 12px;
-            width: 120px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            font-size: 16px;
-        }
-        button {
-            padding: 8px 20px;
-            background: #007bff;
-            color: white;
+        .chat-toggle {
+            background: var(--primary);
             border: none;
-            border-radius: 4px;
-            font-size: 16px;
+            border-radius: 50%;
+            width: 56px;
+            height: 56px;
+            font-size: 24px;
             cursor: pointer;
-            margin-left: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transition: transform 0.2s;
         }
-        button:hover {
-            background: #0056b3;
+        .chat-window {
+            display: none;
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            width: 320px;
+            max-width: calc(100vw - 40px);
+            background: var(--card-bg);
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            border: 1px solid var(--border);
+            flex-direction: column;
+            overflow: hidden;
         }
-        #result, #recommendations {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            margin-top: 20px;
+        .chat-header {
+            background: var(--primary);
+            color: white;
+            padding: 12px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
         }
-        .positive { color: #28a745; }
-        .negative { color: #dc3545; }
-        .neutral { color: #6c757d; }
-        li {
-            margin-bottom: 15px;
-            line-height: 1.5;
+        .chat-messages {
+            height: 300px;
+            overflow-y: auto;
+            padding: 12px;
+            background: var(--bg-secondary);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
         }
-        .note {
-            color: #fd7e14;
-            font-style: italic;
+        .message {
+            max-width: 85%;
+            padding: 8px 12px;
+            border-radius: 1rem;
+            font-size: 0.85rem;
         }
-        .rec-item {
-            border-bottom: 1px solid #eee;
-            padding: 15px 0;
+        .user-msg {
+            background: var(--primary);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
         }
-        .rec-item:last-child {
-            border-bottom: none;
+        .bot-msg {
+            background: var(--hover-bg);
+            color: var(--text-primary);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
         }
-        .reason {
-            color: #555;
-            font-size: 0.9em;
-            margin-top: 8px;
-            background: #f8f9fa;
+        .chat-input-area {
+            display: flex;
+            border-top: 1px solid var(--border);
             padding: 8px;
-            border-radius: 4px;
+            background: var(--card-bg);
         }
-        .sentiment-badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 0.85em;
-            font-weight: 500;
+        .chat-input-area input {
+            flex: 1;
+            border-radius: 2rem;
+            padding: 8px 12px;
+            margin-right: 8px;
         }
-        .sentiment-badge.positive { background: #d4edda; color: #155724; }
-        .sentiment-badge.negative { background: #f8d7da; color: #721c24; }
-        .sentiment-badge.neutral { background: #e2e3e5; color: #383d41; }
-        .confidence-bar {
-            height: 6px;
-            background: #e0e0e0;
-            border-radius: 3px;
-            margin: 5px 0;
-            width: 100%;
-        }
-        .confidence-fill {
-            height: 6px;
-            background: #007bff;
-            border-radius: 3px;
-        }
-        .term {
-            border-bottom: 1px dashed #aaa;
-            cursor: help;
-        }
-        .disclaimer {
-            font-size: 0.8em;
-            color: #999;
-            margin-top: 10px;
-        }
-        .tech-card {
-            background: #f0f8ff;
-            padding: 10px;
-            border-radius: 8px;
-            margin-top: 10px;
-        }
-        details {
-            border: 1px solid #e0e0e0;
-            border-radius: 6px;
-            padding: 8px;
-            background: #ffffff;
-            margin-top: 10px;
-        }
-        summary {
-            font-weight: 600;
-            color: #007bff;
+        .chat-input-area button {
+            background: var(--primary);
+            border: none;
+            border-radius: 2rem;
+            padding: 8px 16px;
+            color: white;
             cursor: pointer;
-        }
-        summary:hover {
-            text-decoration: underline;
         }
     </style>
 </head>
@@ -180,194 +127,245 @@
             <a href="/watchlist">📋 自选股</a>
             <a href="/learn">📚 学习中心</a>
             <a href="/compare">📊 比较</a>
+            <a href="/backtest">📈 回测</a>
+            <a href="/quiz">📝 测验</a>
             <a href="/logout">🚪 登出</a>
         {% else %}
             <a href="/login">🔑 登录</a>
             <a href="/register">📝 注册</a>
         {% endif %}
+        <button class="theme-toggle" id="theme-toggle">🌙 暗色</button>
     </div>
 
-    <h1>📈 AI 股票投顾助手</h1>
+    <div class="container">
+        <h1 style="margin-bottom: 1.5rem;">📈 AI 股票投顾助手</h1>
 
-    <!-- 新增独立财经新闻区域 -->
-    <div id="market-news" class="news-section">
-        <h2>📰 财经要闻</h2>
-        <div id="market-news-list">加载中...</div>
+        <!-- 新增：市场摘要卡片 -->
+        <div class="card">
+            <h2>📊 AI 市场摘要</h2>
+            <div id="market-summary" style="background: var(--hover-bg); padding: 1rem; border-radius: 1rem; white-space: pre-line; font-size: 0.9rem; line-height: 1.5;">
+                加载中...
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📰 财经要闻</h2>
+            <div id="market-news-list">加载中...</div>
+        </div>
+
+        <div class="card">
+            <h2>🔍 股票查询</h2>
+            <div class="search-box">
+                <input type="text" id="ticker" placeholder="代码 (如 AAPL)" value="AAPL">
+                <button onclick="fetchData()">查询</button>
+            </div>
+            <div id="result"></div>
+        </div>
+
+        {% if current_user.is_authenticated %}
+        <div class="card">
+            <h2>🔍 为您推荐</h2>
+            <div id="rec-list">加载中...</div>
+            <div class="warning" style="margin-top:1rem;">⚠️ 免责声明：本建议由AI生成，仅供参考，不构成投资建议。</div>
+        </div>
+        {% endif %}
     </div>
 
-    <div class="search-box">
-        <p>输入股票代码（如 AAPL、TSLA、MSFT）：</p>
-        <input type="text" id="ticker" placeholder="代码" value="AAPL">
-        <button onclick="fetchData()">查询</button>
+    <div class="chat-widget">
+        <button class="chat-toggle" id="chat-toggle">💬</button>
+        <div class="chat-window" id="chat-window">
+            <div class="chat-header">
+                <span>💡 AI 问答助手</span>
+                <button style="background: none; border: none; color: white; cursor: pointer;" id="chat-close">✕</button>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="message bot-msg">👋 你好！我是你的投资学习助手。你可以问我股票知识、平台用法或风险建议。</div>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" id="chat-input" placeholder="输入问题..." autocomplete="off">
+                <button id="chat-send">发送</button>
+            </div>
+        </div>
     </div>
-
-    <div id="result"></div>
-
-    {% if current_user.is_authenticated %}
-    <div id="recommendations">
-        <h2>🔍 为您推荐</h2>
-        <div id="rec-list">加载中...</div>
-        <div class="disclaimer">⚠️ 免责声明：本建议由AI生成，仅供参考，不构成投资建议。市场有风险，投资需谨慎。</div>
-    </div>
-    {% endif %}
 
     <script>
-        // 加载市场新闻
-        async function loadMarketNews() {
-            const newsDiv = document.getElementById('market-news-list');
-            if (!newsDiv) return;
+        // 主题切换
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            const btn = document.getElementById('theme-toggle');
+            btn.innerHTML = theme === 'dark' ? '☀️ 亮色' : '🌙 暗色';
+        }
+        function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            setTheme(cur === 'light' ? 'dark' : 'light');
+        }
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme) setTheme(savedTheme);
+        else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
+        else setTheme('light');
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+
+        // 加载市场摘要（新功能）
+        async function loadMarketSummary() {
+            const summaryDiv = document.getElementById('market-summary');
+            if (!summaryDiv) return;
             try {
-                const res = await fetch('/api/market-news');
+                const res = await fetch('/api/market-summary');
                 const data = await res.json();
-                if (data.news && data.news.length > 0) {
-                    let html = '';
-                    data.news.forEach(item => {
-                        html += `<div class="news-item">
-                                    <a href="${item.url}" target="_blank" class="news-title">${item.title}</a><br>
-                                    <span class="news-meta">${item.source} · ${item.published}</span>
-                                    <p style="margin:5px 0 0; color:#555;">${item.summary ? item.summary.substring(0, 120) + '...' : ''}</p>
-                                </div>`;
-                    });
-                    newsDiv.innerHTML = html;
-                } else {
-                    newsDiv.innerHTML = '<p class="note">暫無相關新聞。</p>';
-                }
-            } catch (e) {
-                newsDiv.innerHTML = '<p class="note">無法加載新聞，請稍後重試。</p>';
-                console.error('Market news error:', e);
+                summaryDiv.innerText = data.summary;
+            } catch(e) {
+                summaryDiv.innerText = '⚠️ 无法生成市场摘要，请稍后再试。';
             }
         }
 
+        // 加载市场新闻
+        async function loadMarketNews() {
+            const newsDiv = document.getElementById('market-news-list');
+            try {
+                const res = await fetch('/api/market-news');
+                const data = await res.json();
+                if (data.news && data.news.length) {
+                    let html = '';
+                    data.news.forEach(item => {
+                        html += `<div class="news-item">
+                                    <a href="${item.url}" target="_blank" class="news-title">${item.title}</a>
+                                    <div class="news-meta">${item.source} · ${item.published}</div>
+                                    <p style="margin-top:4px; font-size:0.85rem;">${item.summary ? item.summary.substring(0,120)+'...' : ''}</p>
+                                </div>`;
+                    });
+                    newsDiv.innerHTML = html;
+                } else { newsDiv.innerHTML = '<div class="warning">暫無新聞。</div>'; }
+            } catch(e) { newsDiv.innerHTML = '<div class="warning">無法加載新聞。</div>'; }
+        }
+
+        // 查询股票
         async function fetchData() {
             const ticker = document.getElementById('ticker').value.trim().toUpperCase();
             const resultDiv = document.getElementById('result');
             resultDiv.innerHTML = '⏳ 加载中...';
-
             try {
-                // 同时获取股票数据、情感分析、技术指标和新闻
                 const [stockRes, sentRes, techRes, newsRes] = await Promise.all([
                     fetch(`/api/stock/${ticker}`),
                     fetch(`/api/sentiment/${ticker}`),
                     fetch(`/api/technical/${ticker}`).catch(() => ({ ok: false, json: () => ({ error: true }) })),
                     fetch(`/api/news/${ticker}`)
                 ]);
-
                 const stockData = await stockRes.json();
                 const sentData = await sentRes.json();
                 const techData = techRes.ok ? await techRes.json() : { error: true };
                 const newsData = await newsRes.json();
-
-                let html = `<h2>${stockData.ticker} 实时数据</h2>`;
+                let html = `<div><strong>${stockData.ticker}</strong> 实时数据</div>`;
                 html += `<p>💰 当前价格: $${stockData.current_price}</p>`;
-                html += `<p>📊 今日涨跌: <span class="term" title="当日开盘到现在的价格变化">${stockData.change > 0 ? '+' : ''}${stockData.change}</span> (<span class="term" title="涨跌幅百分比">${stockData.change_percent}%</span>)</p>`;
-                html += `<p>📐 市盈率: <span class="term" title="市盈率 = 股价 / 每股收益，反映估值水平">${stockData.pe_ratio}</span></p>`;
-                if (stockData.note) html += `<p class="note">⚠️ ${stockData.note}</p>`;
-
-                // 新闻情感分析
-                html += `<h3>📰 新闻情感分析 (平均分: ${sentData.average_sentiment})</h3>`;
-                html += '<ul>';
+                html += `<p>📊 今日涨跌: ${stockData.change > 0 ? '+' : ''}${stockData.change} (${stockData.change_percent}%)</p>`;
+                html += `<p>📐 市盈率: ${stockData.pe_ratio}</p>`;
+                if (stockData.note) html += `<p class="warning">⚠️ ${stockData.note}</p>`;
+                html += `<h3>📰 新闻情感 (平均: ${sentData.average_sentiment})</h3><ul>`;
                 sentData.news.forEach(item => {
                     let cls = item.sentiment > 0.1 ? 'positive' : (item.sentiment < -0.1 ? 'negative' : 'neutral');
-                    html += `<li class="${cls}">
-                                <strong>${item.title}</strong><br>
-                                <span>情感: ${item.sentiment_label} (${item.sentiment})</span>
-                             </li>`;
+                    html += `<li class="${cls}"><strong>${item.title}</strong><br><span>情感: ${item.sentiment_label} (${item.sentiment})</span></li>`;
                 });
                 html += '</ul>';
-
-                // 财经新闻（新增部分）
-                if (newsData.news && newsData.news.length > 0) {
+                if (newsData.news && newsData.news.length) {
                     html += `<h3>📌 最新财经新闻</h3><ul>`;
                     newsData.news.forEach(item => {
-                        html += `<li style="margin-bottom: 10px;">
-                                    <a href="${item.url}" target="_blank" style="text-decoration: none; color: #007bff;">
-                                        <strong>${item.title}</strong>
-                                    </a><br>
-                                    <span style="font-size: 0.9em; color: #555;">${item.summary ? item.summary.substring(0, 100) + '...' : ''}</span><br>
-                                    <span style="font-size: 0.8em; color: #999;">${item.source} · ${item.published}</span>
-                                </li>`;
+                        html += `<li><a href="${item.url}" target="_blank" style="color:var(--primary);">${item.title}</a><br><span class="news-meta">${item.source} · ${item.published}</span></li>`;
                     });
-                    html += `</ul>`;
-                } else {
-                    html += `<p class="note">暂无相关新闻。</p>`;
-                }
-
-                // 技术指标
+                    html += '</ul>';
+                } else { html += '<p class="warning">暂无相关新闻。</p>'; }
                 if (techData && !techData.error) {
-                    html += `<h3>📊 技术指标</h3>`;
-                    html += `<div class="tech-card">`;
-                    html += `<p><strong>RSI (14):</strong> ${techData.rsi !== null ? techData.rsi : 'N/A'}</p>`;
-                    html += `<p><strong>MACD:</strong> ${techData.macd.macd} (信号线: ${techData.macd.signal}, 柱状图: ${techData.macd.histogram})</p>`;
-                    html += `<p><strong>20日均线:</strong> $${techData.ma20}</p>`;
-                    html += `<p><strong>50日均线:</strong> $${techData.ma50}</p>`;
-                    html += `<p><strong>通俗解释:</strong> ${techData.explanation}</p>`;
-                    html += `</div>`;
-                } else {
-                    html += `<p class="note">技术指标暂时无法获取</p>`;
-                }
-
+                    html += `<div class="tech-card">
+                        <p><strong>RSI (14):</strong> ${techData.rsi ?? 'N/A'}</p>
+                        <p><strong>MACD:</strong> ${techData.macd?.macd ?? 'N/A'} (信号线: ${techData.macd?.signal ?? 'N/A'})</p>
+                        <p><strong>20日均线:</strong> $${techData.ma20 ?? 'N/A'}</p>
+                        <p><strong>50日均线:</strong> $${techData.ma50 ?? 'N/A'}</p>
+                        <p><strong>通俗解释:</strong> ${techData.explanation ?? '数据不足'}</p>
+                    </div>`;
+                } else { html += '<p class="warning">技术指标暂时无法获取</p>'; }
                 resultDiv.innerHTML = html;
-            } catch(e) {
-                resultDiv.innerHTML = '❌ 查询失败，请检查股票代码或网络。';
-                console.error(e);
-            }
+            } catch(e) { resultDiv.innerHTML = '❌ 查询失败，请检查股票代码或网络。'; }
         }
 
+        // 加载推荐
         async function fetchRecommendations() {
             const recDiv = document.getElementById('rec-list');
             if (!recDiv) return;
             try {
                 const res = await fetch('/api/recommendations');
-                if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+                if (!res.ok) throw new Error('HTTP error');
                 const data = await res.json();
-                if (data.length === 0) {
-                    recDiv.innerHTML = '<p>暂无推荐股票，请稍后再试。</p>';
-                    return;
-                }
+                if (!data.length) { recDiv.innerHTML = '<p>暂无推荐。</p>'; return; }
                 let html = '';
                 data.forEach(item => {
                     const changeClass = item.change >= 0 ? 'positive' : 'negative';
-                    const changeSign = item.change > 0 ? '+' : '';
                     const sentimentClass = item.sentiment_label.includes('正面') ? 'positive' : (item.sentiment_label.includes('负面') ? 'negative' : 'neutral');
                     html += `<div class="rec-item">
                         <strong>${item.name} (${item.ticker})</strong> - ${item.sector}<br>
                         <span>💰 $${item.current_price} </span>
-                        <span class="${changeClass}">${changeSign}${item.change} (${item.change_percent}%)</span><br>
-                        <span>📰 情感: 
-                            <span class="sentiment-badge ${sentimentClass}">
-                                ${item.sentiment_label} (${item.avg_sentiment})
-                            </span>
-                        </span>
-                        <div class="confidence-bar">
-                            <div class="confidence-fill" style="width: ${item.confidence*100}%;"></div>
-                        </div>
+                        <span class="${changeClass}">${item.change > 0 ? '+' : ''}${item.change} (${item.change_percent}%)</span><br>
+                        <span>📰 情感: <span class="sentiment-badge ${sentimentClass}">${item.sentiment_label} (${item.avg_sentiment})</span></span>
+                        <div class="confidence-bar"><div class="confidence-fill" style="width: ${item.confidence*100}%;"></div></div>
                         <span>🔮 置信度: ${(item.confidence*100).toFixed(0)}%</span>
-                        <div class="reason">💡 ${item.reason}</div>
-                        <details>
-                            <summary>📊 查看详细分析</summary>
-                            <div style="margin-top:8px; font-size:0.9em;">
-                                <p><strong>风险画像:</strong> ${item.detailed.risk_profile === 'conservative' ? '保守型' : (item.detailed.risk_profile === 'aggressive' ? '进取型' : '稳健型')}</p>
-                                <p><strong>新闻情感:</strong> ${item.detailed.sentiment_score} (趋势: ${item.detailed.sentiment_trend})</p>
-                                <p><strong>市盈率:</strong> ${item.detailed.pe_value} (${item.detailed.pe_analysis})</p>
-                                <p><strong>所属板块:</strong> ${item.detailed.sector}</p>
-                                <p><strong>波动性:</strong> ${item.detailed.volatility === 'low' ? '低' : (item.detailed.volatility === 'high' ? '高' : '中')}</p>
-                            </div>
-                        </details>
+                        <div class="reason" style="margin-top:4px;">💡 ${item.reason}</div>
+                        <details><summary>📊 查看详细分析</summary><div style="margin-top:8px;">
+                            <p>风险画像: ${item.detailed.risk_profile === 'conservative' ? '保守型' : (item.detailed.risk_profile === 'aggressive' ? '进取型' : '稳健型')}</p>
+                            <p>新闻情感趋势: ${item.detailed.sentiment_trend}</p>
+                            <p>市盈率: ${item.detailed.pe_value} (${item.detailed.pe_analysis})</p>
+                            <p>板块: ${item.detailed.sector}</p>
+                        </div></details>
                     </div>`;
                 });
                 recDiv.innerHTML = html;
-            } catch (e) {
-                recDiv.innerHTML = '无法加载推荐，请稍后重试。';
-                console.error('Recommendations error:', e);
-            }
+            } catch(e) { recDiv.innerHTML = '<p class="warning">无法加载推荐。</p>'; }
         }
 
-        window.onload = function() {
-            loadMarketNews();  // 新增
+        // ---------- 聊天功能 ----------
+        const chatToggle = document.getElementById('chat-toggle');
+        const chatWindow = document.getElementById('chat-window');
+        const chatClose = document.getElementById('chat-close');
+        const chatInput = document.getElementById('chat-input');
+        const chatSend = document.getElementById('chat-send');
+        const chatMessages = document.getElementById('chat-messages');
+
+        function openChat() { chatWindow.style.display = 'flex'; }
+        function closeChat() { chatWindow.style.display = 'none'; }
+        chatToggle.onclick = () => chatWindow.style.display === 'flex' ? closeChat() : openChat();
+        chatClose.onclick = closeChat;
+
+        function addMessage(text, isUser) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${isUser ? 'user-msg' : 'bot-msg'}`;
+            msgDiv.innerText = text;
+            chatMessages.appendChild(msgDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const msg = chatInput.value.trim();
+            if (!msg) return;
+            addMessage(msg, true);
+            chatInput.value = '';
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg })
+                });
+                const data = await res.json();
+                addMessage(data.reply || '抱歉，出错了。', false);
+            } catch(e) {
+                addMessage('网络错误，请稍后再试。', false);
+            }
+        }
+        chatSend.onclick = sendMessage;
+        chatInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+
+        // ---------- 页面加载 ----------
+        window.onload = () => {
+            loadMarketSummary();       // 新增
+            loadMarketNews();
             fetchData();
-            {% if current_user.is_authenticated %}
-            fetchRecommendations();
-            {% endif %}
+            {% if current_user.is_authenticated %} fetchRecommendations(); {% endif %}
         };
     </script>
 </body>

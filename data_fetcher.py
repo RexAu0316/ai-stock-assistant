@@ -6,17 +6,16 @@ from dotenv import load_dotenv
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 load_dotenv()
 
-# 各数据源的 API Key
 ALPHA_KEY = os.getenv('ALPHA_VANTAGE_KEY')
 FINNHUB_KEY = os.getenv('FINNHUB_API_KEY')
 TIINGO_KEY = os.getenv('TIINGO_API_KEY')
 TWELVEDATA_KEY = os.getenv('TWELVEDATA_API_KEY')
 USE_MOCK_DATA = os.getenv('USE_MOCK_DATA', 'false').lower() == 'true'
 
-# 代理设置
 HTTP_PROXY = os.getenv('HTTP_PROXY')
 HTTPS_PROXY = os.getenv('HTTPS_PROXY')
 PROXIES = {}
@@ -25,14 +24,12 @@ if HTTP_PROXY:
 if HTTPS_PROXY:
     PROXIES['https'] = HTTPS_PROXY
 
-# 配置公共 requests 会话
 session = requests.Session()
 if PROXIES:
     session.proxies.update(PROXIES)
 retries = Retry(total=2, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504])
 session.mount('https://', HTTPAdapter(max_retries=retries))
 
-# 内存缓存
 _cache = {}
 CACHE_TTL = 60
 
@@ -46,7 +43,6 @@ def _get_cached(ticker):
 def _set_cache(ticker, data):
     _cache[ticker] = (data, time.time())
 
-# ---------- Alpha Vantage ----------
 def get_stock_info_alpha(ticker):
     if not ALPHA_KEY:
         return None
@@ -74,10 +70,9 @@ def get_stock_info_alpha(ticker):
             'source': 'Alpha Vantage',
             'note': None
         }
-    except Exception as e:
+    except Exception:
         return None
 
-# ---------- Finnhub ----------
 def get_stock_info_finnhub(ticker):
     if not FINNHUB_KEY:
         return None
@@ -85,7 +80,6 @@ def get_stock_info_finnhub(ticker):
     params = {'symbol': ticker, 'token': FINNHUB_KEY}
     try:
         resp = session.get(url, params=params, timeout=10)
-        resp.raise_for_status()
         data = resp.json()
         if 'c' not in data or data['c'] == 0:
             return None
@@ -101,10 +95,9 @@ def get_stock_info_finnhub(ticker):
             'source': 'Finnhub',
             'note': None
         }
-    except Exception as e:
+    except Exception:
         return None
 
-# ---------- Tiingo ----------
 def get_stock_info_tiingo(ticker):
     if not TIINGO_KEY:
         return None
@@ -112,7 +105,6 @@ def get_stock_info_tiingo(ticker):
     headers = {'Authorization': f'Token {TIINGO_KEY}'}
     try:
         resp = session.get(url, headers=headers, timeout=10)
-        resp.raise_for_status()
         data = resp.json()
         if not data:
             return None
@@ -132,10 +124,9 @@ def get_stock_info_tiingo(ticker):
             'source': 'Tiingo',
             'note': None
         }
-    except Exception as e:
+    except Exception:
         return None
 
-# ---------- Twelve Data ----------
 def get_stock_info_twelve(ticker):
     if not TWELVEDATA_KEY:
         return None
@@ -143,7 +134,6 @@ def get_stock_info_twelve(ticker):
     params = {'symbol': ticker, 'apikey': TWELVEDATA_KEY}
     try:
         resp = session.get(url, params=params, timeout=10)
-        resp.raise_for_status()
         data = resp.json()
         if data.get('status') != 'ok' or 'close' not in data:
             return None
@@ -167,10 +157,9 @@ def get_stock_info_twelve(ticker):
             'source': 'Twelve Data',
             'note': None
         }
-    except Exception as e:
+    except Exception:
         return None
 
-# ---------- yFinance (带代理) ----------
 def get_stock_info_yfinance(ticker):
     try:
         yf_session = requests.Session()
@@ -178,7 +167,6 @@ def get_stock_info_yfinance(ticker):
             yf_session.proxies.update(PROXIES)
         retries = Retry(total=3, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504])
         yf_session.mount('https://', HTTPAdapter(max_retries=retries))
-        
         stock = yf.Ticker(ticker, session=yf_session)
         hist = stock.history(period="1d", timeout=10)
         if hist.empty:
@@ -202,10 +190,9 @@ def get_stock_info_yfinance(ticker):
             'source': 'Yahoo Finance',
             'note': None
         }
-    except Exception as e:
+    except Exception:
         return None
 
-# ---------- 模拟数据 ----------
 def get_stock_info_mock(ticker):
     mock_data = {
         'AAPL': {'price': 175.50, 'change': 1.25, 'change_percent': 0.72, 'pe': 28.5},
@@ -231,16 +218,13 @@ def get_stock_info_mock(ticker):
         'note': '模拟数据（开发模式）'
     }
 
-# ---------- 主函数：获取实时股价 ----------
 def get_stock_info(ticker):
     ticker = ticker.upper().strip()
     if USE_MOCK_DATA:
         return get_stock_info_mock(ticker)
-    
     cached = _get_cached(ticker)
     if cached:
         return cached
-    
     sources = [
         get_stock_info_alpha,
         get_stock_info_finnhub,
@@ -248,38 +232,32 @@ def get_stock_info(ticker):
         get_stock_info_twelve,
         get_stock_info_yfinance
     ]
-    
     info = None
     for source_func in sources:
         info = source_func(ticker)
         if info:
             print(f"✅ {info['source']} 获取成功 for {ticker}")
             break
-    
     if not info:
         print(f"⚠️ 所有数据源失败，使用模拟数据 for {ticker}")
         info = get_stock_info_mock(ticker)
         info['note'] = '模拟数据（所有数据源不可用）'
-    
     _set_cache(ticker, info)
     return info
 
-# ---------- 历史数据获取（用于技术指标和图表）----------
+# ----- 历史数据缓存（回测提速）-----
+_historical_cache = {}
 def get_historical_data(ticker, period="1mo", interval="1d"):
-    """
-    Fetch historical data with given interval.
-    Supported intervals: 1m, 2m, 5m, 15m, 30m, 60m, 90m, 1h, 1d, 5d, 1wk, 1mo, 3mo
-    For intraday, period must be appropriate (e.g., 5d for 5m)
-    """
-    if interval == "1d":
-        # Try Twelve Data first for daily
-        if TWELVEDATA_KEY:
-            result = get_historical_data_twelve(ticker, period)
-            if result:
-                print(f"✅ Twelve Data 历史数据获取成功 for {ticker}")
-                return result
-
-    # Fallback to yfinance for any interval
+    cache_key = (ticker, period, interval)
+    if cache_key in _historical_cache:
+        cached_dates, cached_closes, cache_time = _historical_cache[cache_key]
+        if time.time() - cache_time < 3600:  # 缓存1小时
+            return cached_dates, cached_closes
+    if interval == "1d" and TWELVEDATA_KEY:
+        result = get_historical_data_twelve(ticker, period)
+        if result:
+            _historical_cache[cache_key] = (*result, time.time())
+            return result
     try:
         yf_session = requests.Session()
         if PROXIES:
@@ -287,39 +265,32 @@ def get_historical_data(ticker, period="1mo", interval="1d"):
         retries = Retry(total=3, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504])
         yf_session.mount('https://', HTTPAdapter(max_retries=retries))
         stock = yf.Ticker(ticker, session=yf_session)
-
-        # Map common intervals to yfinance format
         yf_interval_map = {
             '1m': '1m', '2m': '2m', '5m': '5m', '15m': '15m', '30m': '30m',
             '60m': '60m', '90m': '90m', '1h': '1h', '1d': '1d', '5d': '5d',
             '1wk': '1wk', '1mo': '1mo', '3mo': '3mo', '1y': '1y'
         }
         yf_interval = yf_interval_map.get(interval, '1d')
-
-        # For intraday, yfinance requires a shorter period (max 60d for 1m intervals)
         if yf_interval in ['1m', '2m', '5m', '15m', '30m', '60m', '90m', '1h']:
-            period = "5d"  # keep data manageable
+            period = "5d"
         elif yf_interval in ['1d', '5d']:
             period = period if period else "1mo"
         else:
             period = period if period else "1y"
-
         hist = stock.history(period=period, interval=yf_interval)
         if not hist.empty:
-            # Format dates: show time for intraday, only date for daily
             if interval != '1d' and any(':' in str(idx) for idx in hist.index):
                 dates = hist.index.strftime('%Y-%m-%d %H:%M').tolist()
             else:
                 dates = hist.index.strftime('%Y-%m-%d').tolist()
             closes = hist['Close'].round(2).tolist()
             print(f"✅ yfinance 历史数据获取成功 for {ticker} (interval={interval})")
+            _historical_cache[cache_key] = (dates, closes, time.time())
             return dates, closes
         else:
             print(f"⚠️ yfinance 返回空历史数据 for {ticker} (interval={interval})")
     except Exception as e:
         print(f"🔴 yfinance 历史数据获取失败 ({ticker}, interval={interval}): {e}")
-
-    # Final fallback: generate mock data for testing
     print(f"⚠️ 所有数据源失败，生成模拟历史数据 for {ticker} (interval={interval})")
     dates = []
     closes = []
@@ -339,15 +310,9 @@ def get_historical_data_twelve(ticker, period="1mo"):
     if not TWELVEDATA_KEY:
         return None
     url = 'https://api.twelvedata.com/time_series'
-    params = {
-        'symbol': ticker,
-        'interval': '1day',
-        'outputsize': 60,
-        'apikey': TWELVEDATA_KEY
-    }
+    params = {'symbol': ticker, 'interval': '1day', 'outputsize': 60, 'apikey': TWELVEDATA_KEY}
     try:
         resp = session.get(url, params=params, timeout=10)
-        resp.raise_for_status()
         data = resp.json()
         if data.get('status') != 'ok':
             return None
@@ -360,4 +325,3 @@ def get_historical_data_twelve(ticker, period="1mo"):
     except Exception as e:
         print(f"Twelve Data 历史数据获取失败 ({ticker}): {e}")
         return None
-

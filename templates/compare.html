@@ -1,68 +1,127 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh">
 <head>
-    <title>股票比较</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>股票比较 | AI Stock Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
-        body { font-family: Arial; padding: 20px; max-width: 1200px; margin: auto; }
-        .nav { margin-bottom: 20px; }
         .compare-box {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: flex-end;
         }
-        input { padding: 8px; width: 300px; }
-        button { padding: 8px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { padding: 12px; text-align: center; border-bottom: 1px solid #ddd; }
-        th { background: #f2f2f2; }
-        .positive { color: green; }
-        .negative { color: red; }
-        .note { color: orange; font-style: italic; }
+        .compare-box input {
+            flex: 2;
+            min-width: 200px;
+        }
+        table {
+            width: 100%;
+            overflow-x: auto;
+            display: block;
+        }
+        @media (max-width: 640px) {
+            .compare-box { flex-direction: column; align-items: stretch; }
+            .compare-box button { width: 100%; }
+        }
     </style>
 </head>
 <body>
     <div class="nav">
-        <a href="/">🏠 首页</a> | <a href="/profile">👤 个人中心</a> | <a href="/trade">📊 模拟交易</a> | <a href="/watchlist">📋 自选股</a> | <a href="/learn">📚 学习中心</a> | <a href="/compare">📊 比较</a> | <a href="/logout">🚪 登出</a>
+        <a href="/">🏠 首页</a>
+        {% if current_user.is_authenticated %}
+            <span>👤 {{ current_user.username }}</span>
+            <a href="/profile">📋 个人中心</a>
+            <a href="/trade">📊 模拟交易</a>
+            <a href="/watchlist">📋 自选股</a>
+            <a href="/learn">📚 学习中心</a>
+            <a href="/compare" class="active">📊 比较</a>
+            <a href="/backtest">📈 回测</a>
+            <a href="/quiz">📝 测验</a>
+            <a href="/logout">🚪 登出</a>
+        {% else %}
+            <a href="/login">🔑 登录</a>
+            <a href="/register">📝 注册</a>
+        {% endif %}
+        <button class="theme-toggle" id="theme-toggle">🌙 暗色</button>
     </div>
-    <h1>📊 股票比较</h1>
-    <div class="compare-box">
-        <p>输入股票代码，用逗号分隔（例如 AAPL,MSFT,GOOGL）</p>
-        <input type="text" id="tickers" placeholder="AAPL,MSFT,GOOGL" value="AAPL,MSFT,TSLA">
-        <button onclick="compare()">比较</button>
+
+    <div class="container">
+        <div class="card">
+            <h1>📊 股票比较</h1>
+            <p>输入股票代码，用逗号分隔（例如 AAPL,MSFT,GOOGL）</p>
+            <div class="compare-box">
+                <input type="text" id="tickers" placeholder="AAPL,MSFT,TSLA" value="AAPL,MSFT,TSLA">
+                <button onclick="compare()">比较</button>
+            </div>
+            <div id="result" style="margin-top: 1.5rem; overflow-x: auto;"></div>
+        </div>
     </div>
-    <div id="result"></div>
 
     <script>
+        // 主题切换
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            const btn = document.getElementById('theme-toggle');
+            btn.innerHTML = theme === 'dark' ? '☀️ 亮色' : '🌙 暗色';
+        }
+        function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            setTheme(cur === 'light' ? 'dark' : 'light');
+        }
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme) setTheme(savedTheme);
+        else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
+        else setTheme('light');
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+
         async function compare() {
             const input = document.getElementById('tickers').value;
             const tickers = input.split(',').map(t => t.trim().toUpperCase()).filter(t => t);
             if (tickers.length === 0) return;
-            const res = await fetch('/api/compare', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tickers })
-            });
-            const data = await res.json();
-            let html = '<table><thead><tr><th>代码</th><th>名称</th><th>价格</th><th>涨跌幅</th><th>市盈率</th><th>情感分数</th><th>RSI</th><th>MACD</th><th>20日均线</th></tr></thead><tbody>';
-            data.forEach(item => {
-                const changeClass = item.change >= 0 ? 'positive' : 'negative';
-                const sign = item.change > 0 ? '+' : '';
-                html += `<tr>
-                    <td><strong>${item.ticker}</strong></td>
-                    <td>${item.name}</td>
-                    <td>$${item.price}</td>
-                    <td class="${changeClass}">${sign}${item.change} (${item.change_percent}%)</td>
-                    <td>${item.pe_ratio}</td>
-                    <td>${item.sentiment}</td>
-                    <td>${item.rsi !== null ? item.rsi : 'N/A'}</td>
-                    <td>${item.macd !== null ? item.macd : 'N/A'}</td>
-                    <td>${item.ma20 !== null ? '$' + item.ma20 : 'N/A'}</td>
-                </tr>`;
-            });
-            html += '</tbody></table>';
-            document.getElementById('result').innerHTML = html;
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<div class="loading-spinner" style="margin: 2rem auto;"></div>';
+            try {
+                const res = await fetch('/api/compare', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tickers })
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (!data.length) {
+                    resultDiv.innerHTML = '<div class="warning">暂无数据，请检查股票代码。</div>';
+                    return;
+                }
+                let html = `</td>
+                    <thead>
+                        <tr><th>代码</th><th>名称</th><th>价格</th><th>涨跌幅</th><th>市盈率</th><th>情感分数</th><th>RSI</th><th>MACD</th><th>20日均线</th></tr>
+                    </thead>
+                    <tbody>
+                `;
+                data.forEach(item => {
+                    const changeClass = item.change >= 0 ? 'positive' : 'negative';
+                    const sign = item.change > 0 ? '+' : '';
+                    html += `<tr>
+                        <td><strong>${item.ticker}</strong></td>
+                        <td>${item.name}</td>
+                        <td>$${item.price}</td>
+                        <td class="${changeClass}">${sign}${item.change} (${item.change_percent}%)</td>
+                        <td>${item.pe_ratio}</td>
+                        <td>${item.sentiment}</td>
+                        <td>${item.rsi !== null ? item.rsi : 'N/A'}</td>
+                        <td>${item.macd !== null ? item.macd : 'N/A'}</td>
+                        <td>${item.ma20 !== null ? '$' + item.ma20 : 'N/A'}</td>
+                    </tr>`;
+                });
+                html += '</tbody></table>';
+                resultDiv.innerHTML = html;
+            } catch (err) {
+                resultDiv.innerHTML = `<div class="warning">比较失败：${err.message}</div>`;
+            }
         }
         window.onload = compare;
     </script>

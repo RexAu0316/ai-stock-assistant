@@ -17,24 +17,21 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class Portfolio(db.Model):
-    """用户投资组合"""
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), unique=True, nullable=False)
-    cash_balance = db.Column(db.Float, default=10000.00)  # 初始虚拟资金 1 万美元
+    cash_balance = db.Column(db.Float, default=10000.00)
     user = db.relationship('User', backref=db.backref('portfolio', uselist=False))
 
 class Transaction(db.Model):
-    """交易记录"""
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     ticker = db.Column(db.String(10), nullable=False)
-    shares = db.Column(db.Integer, nullable=False)  # 正数为买入，负数为卖出
-    price = db.Column(db.Float, nullable=False)     # 成交价
+    shares = db.Column(db.Integer, nullable=False)
+    price = db.Column(db.Float, nullable=False)
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
     user = db.relationship('User', backref=db.backref('transactions', lazy='dynamic'))
 
 class Watchlist(db.Model):
-    """用户自选股"""
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     ticker = db.Column(db.String(10), nullable=False)
@@ -42,7 +39,6 @@ class Watchlist(db.Model):
     user = db.relationship('User', backref=db.backref('watchlist', lazy='dynamic'))
 
 class RecommendationLog(db.Model):
-    """AI推荐记录与表现追踪"""
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     ticker = db.Column(db.String(10), nullable=False)

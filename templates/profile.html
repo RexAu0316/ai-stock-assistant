@@ -1,58 +1,111 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh">
 <head>
-    <title>个人中心</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>个人中心 | AI Stock Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
-        body { font-family: Arial; padding: 20px; max-width: 600px; margin: auto; }
-        .nav { margin-bottom: 20px; }
-        .info { background: #f0f0f0; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
-        .btn { display: inline-block; padding: 8px 15px; background: #007bff; color: white; text-decoration: none; border-radius: 3px; }
+        .info {
+            background: var(--hover-bg);
+            padding: 1rem;
+            border-radius: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .btn {
+            display: inline-block;
+            background: var(--primary);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 2rem;
+            text-decoration: none;
+            font-weight: 500;
+            margin-right: 0.5rem;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+        }
     </style>
 </head>
 <body>
     <div class="nav">
-        <a href="/">🏠 首页</a> | <a href="/profile">👤 个人中心</a> | <a href="/trade">📊 模拟交易</a> | <a href="/watchlist">📋 自选股</a> | <a href="/learn">📚 学习中心</a> | <a href="/compare">📊 比较</a> | <a href="/logout">🚪 登出</a>
-    </div>
-    <h2>👤 个人中心</h2>
-    <div class="info">
-        <p><strong>用户名：</strong>{{ user.username }}</p>
-        <p><strong>注册时间：</strong>{{ user.created_at.strftime('%Y-%m-%d') if user.created_at else '未知' }}</p>
+        <a href="/">🏠 首页</a>
+        {% if current_user.is_authenticated %}
+            <span>👤 {{ current_user.username }}</span>
+            <a href="/profile" class="active">📋 个人中心</a>
+            <a href="/trade">📊 模拟交易</a>
+            <a href="/watchlist">📋 自选股</a>
+            <a href="/learn">📚 学习中心</a>
+            <a href="/compare">📊 比较</a>
+            <a href="/backtest">📈 回测</a>
+            <a href="/quiz">📝 测验</a>
+            <a href="/logout">🚪 登出</a>
+        {% else %}
+            <a href="/login">🔑 登录</a>
+            <a href="/register">📝 注册</a>
+        {% endif %}
+        <button class="theme-toggle" id="theme-toggle">🌙 暗色</button>
     </div>
 
-    <h3>📊 您的风险画像</h3>
-    {% if user.risk_tolerance %}
-        <div class="info">
-            <p><strong>风险承受能力：</strong>
-                {% if user.risk_tolerance == 'conservative' %}保守型{% elif user.risk_tolerance == 'moderate' %}稳健型{% else %}进取型{% endif %}
-            </p>
-            <p><strong>投资目标：</strong>
-                {% if user.investment_goal == 'income' %}稳定收入{% elif user.investment_goal == 'growth' %}长期增长{% else %}短期投机{% endif %}
-            </p>
-            <p><strong>投资经验：</strong>
-                {% if user.experience == 'beginner' %}新手 (0-2年){% elif user.experience == 'intermediate' %}中级 (3-5年){% else %}资深 (5年以上){% endif %}
+    <div class="container">
+        <div class="card">
+            <h2>👤 个人中心</h2>
+            <div class="info">
+                <p><strong>用户名：</strong>{{ user.username }}</p>
+                <p><strong>注册时间：</strong>{{ user.created_at.strftime('%Y-%m-%d') if user.created_at else '未知' }}</p>
+            </div>
+            <h3>📊 您的风险画像</h3>
+            {% if user.risk_tolerance %}
+                <div class="info">
+                    <p><strong>风险承受能力：</strong>
+                        {% if user.risk_tolerance == 'conservative' %}保守型{% elif user.risk_tolerance == 'moderate' %}稳健型{% else %}进取型{% endif %}
+                    </p>
+                    <p><strong>投资目标：</strong>
+                        {% if user.investment_goal == 'income' %}稳定收入{% elif user.investment_goal == 'growth' %}长期增长{% else %}短期投机{% endif %}
+                    </p>
+                    <p><strong>投资经验：</strong>
+                        {% if user.experience == 'beginner' %}新手 (0-2年){% elif user.experience == 'intermediate' %}中级 (3-5年){% else %}资深 (5年以上){% endif %}
+                    </p>
+                </div>
+            {% else %}
+                <p style="color: var(--warning-text);">您尚未完成风险问卷。</p>
+                <a href="/questionnaire" class="btn">立即填写问卷</a>
+            {% endif %}
+            <h3>📊 AI 表现追踪</h3>
+            <div class="info">
+                <p>总推荐次数: <strong id="total-recs">加载中...</strong></p>
+                <p>1天准确率: <strong id="acc-1d">加载中...</strong></p>
+                <p>7天准确率: <strong id="acc-7d">加载中...</strong></p>
+                <p>平均置信度: <strong id="avg-conf">加载中...</strong></p>
+            </div>
+            <p style="margin-top: 1rem;">
+                <a href="/" class="btn">返回首页</a>
+                <a href="/trade" class="btn">📊 模拟交易</a>
+                <a href="/watchlist" class="btn">📋 自选股</a>
+                <a href="/logout" class="btn btn-outline">登出</a>
             </p>
         </div>
-    {% else %}
-        <p style="color: orange;">您尚未完成风险问卷。</p>
-        <a href="/questionnaire" class="btn">立即填写问卷</a>
-    {% endif %}
-
-    <h3>📊 AI 表现追踪</h3>
-    <div class="info">
-        <p>总推荐次数: <strong id="total-recs">加载中...</strong></p>
-        <p>1天准确率: <strong id="acc-1d">加载中...</strong></p>
-        <p>7天准确率: <strong id="acc-7d">加载中...</strong></p>
-        <p>平均置信度: <strong id="avg-conf">加载中...</strong></p>
     </div>
 
-    <p style="margin-top: 30px;">
-        <a href="/" class="btn">返回首页</a>
-        <a href="/trade" class="btn">📊 模拟交易</a>
-        <a href="/watchlist" class="btn">📋 自选股</a>
-        <a href="/logout" class="btn" style="background: #6c757d;">登出</a>
-    </p>
-
     <script>
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            document.getElementById('theme-toggle').innerHTML = theme === 'dark' ? '☀️ 亮色' : '🌙 暗色';
+        }
+        function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            setTheme(cur === 'light' ? 'dark' : 'light');
+        }
+        const saved = localStorage.getItem('theme');
+        if (saved) setTheme(saved);
+        else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
+        else setTheme('light');
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+
         async function loadAIStats() {
             const res = await fetch('/api/ai/stats');
             const data = await res.json();

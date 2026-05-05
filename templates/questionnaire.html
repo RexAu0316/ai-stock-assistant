@@ -1,36 +1,91 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh">
 <head>
-    <title>风险问卷</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>风险问卷 | AI Stock Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
-        body { font-family: Arial; padding: 20px; max-width: 600px; margin: auto; }
-        .question { margin: 20px 0; padding: 15px; background: #f9f9f9; border-radius: 5px; }
-        button { padding: 10px 20px; background: #007bff; color: white; border: none; font-size: 16px; }
+        .questionnaire-card {
+            max-width: 600px;
+            margin: 2rem auto;
+        }
+        .question {
+            margin: 1.5rem 0;
+            padding: 1rem;
+            background: var(--hover-bg);
+            border-radius: 1rem;
+        }
+        .question p {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        .question label {
+            display: inline-block;
+            margin-right: 1rem;
+            margin-top: 0.25rem;
+        }
+        input[type="radio"] {
+            margin-right: 0.25rem;
+        }
+        .submit-btn {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 2rem;
+            padding: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
     </style>
 </head>
 <body>
-    <h2>📋 风险承受能力问卷</h2>
-    <p>请填写以下信息，我们将根据您的画像提供个性化建议。</p>
-    <form method="POST" action="/save_profile">
-        <div class="question">
-            <p><strong>1. 您有多少年投资经验？</strong></p>
-            <input type="radio" name="experience" value="beginner" required> 0-2年 (新手)<br>
-            <input type="radio" name="experience" value="intermediate"> 3-5年 (中级)<br>
-            <input type="radio" name="experience" value="advanced"> 5年以上 (资深)<br>
+    <div class="container questionnaire-card">
+        <div class="card">
+            <h2>📋 风险承受能力问卷</h2>
+            <p>请填写以下信息，我们将根据您的画像提供个性化建议。</p>
+            <form method="POST" action="/save_profile">
+                <div class="question">
+                    <p><strong>1. 您有多少年投资经验？</strong></p>
+                    <label><input type="radio" name="experience" value="beginner" required> 0-2年 (新手)</label>
+                    <label><input type="radio" name="experience" value="intermediate"> 3-5年 (中级)</label>
+                    <label><input type="radio" name="experience" value="advanced"> 5年以上 (资深)</label>
+                </div>
+                <div class="question">
+                    <p><strong>2. 您的投资目标是什么？</strong></p>
+                    <label><input type="radio" name="goal" value="income" required> 稳定收入，避免损失 (保守)</label>
+                    <label><input type="radio" name="goal" value="growth"> 长期增长，接受小幅波动 (稳健)</label>
+                    <label><input type="radio" name="goal" value="speculation"> 短期投机，追求高回报 (进取)</label>
+                </div>
+                <div class="question">
+                    <p><strong>3. 您可以接受的最大单日亏损？</strong></p>
+                    <label><input type="radio" name="risk" value="conservative" required> 不超过1% (保守)</label>
+                    <label><input type="radio" name="risk" value="moderate"> 1%-5% (稳健)</label>
+                    <label><input type="radio" name="risk" value="aggressive"> 5%以上 (进取)</label>
+                </div>
+                <button type="submit" class="submit-btn">保存画像</button>
+            </form>
         </div>
-        <div class="question">
-            <p><strong>2. 您的投资目标是什么？</strong></p>
-            <input type="radio" name="goal" value="income" required> 稳定收入，避免损失 (保守)<br>
-            <input type="radio" name="goal" value="growth"> 长期增长，接受小幅波动 (稳健)<br>
-            <input type="radio" name="goal" value="speculation"> 短期投机，追求高回报 (进取)<br>
-        </div>
-        <div class="question">
-            <p><strong>3. 您可以接受的最大单日亏损？</strong></p>
-            <input type="radio" name="risk" value="conservative" required> 不超过1% (保守)<br>
-            <input type="radio" name="risk" value="moderate"> 1%-5% (稳健)<br>
-            <input type="radio" name="risk" value="aggressive"> 5%以上 (进取)<br>
-        </div>
-        <button type="submit">保存画像</button>
-    </form>
+    </div>
+    <button class="theme-toggle" id="theme-toggle" style="position: fixed; top: 1rem; right: 1rem;">🌙 暗色</button>
+    <script>
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            document.getElementById('theme-toggle').innerHTML = theme === 'dark' ? '☀️ 亮色' : '🌙 暗色';
+        }
+        function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            setTheme(cur === 'light' ? 'dark' : 'light');
+        }
+        const saved = localStorage.getItem('theme');
+        if (saved) setTheme(saved);
+        else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
+        else setTheme('light');
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+    </script>
 </body>
 </html>

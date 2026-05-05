@@ -1,0 +1,144 @@
+/* static/style.css - 统一样式表 */
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap');
+
+:root {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --card-bg: #ffffff;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --border: #e2e8f0;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+    --hover-bg: #f1f5f9;
+    --positive: #10b981;
+    --positive-bg: rgba(16, 185, 129, 0.1);
+    --negative: #ef4444;
+    --negative-bg: rgba(239, 68, 68, 0.1);
+    --neutral: #64748b;
+    --primary: #3b82f6;
+    --primary-dark: #2563eb;
+    --primary-light: #60a5fa;
+    --chart-grid: #e2e8f0;
+    --chart-text: #334155;
+    --warning-bg: #fef3c7;
+    --warning-text: #92400e;
+    --transition: all 0.2s ease;
+}
+[data-theme="dark"] {
+    --bg-primary: #0f172a;
+    --bg-secondary: #1e293b;
+    --card-bg: #1e293b;
+    --text-primary: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --border: #334155;
+    --hover-bg: #334155;
+    --positive: #34d399;
+    --positive-bg: rgba(52, 211, 153, 0.1);
+    --negative: #f87171;
+    --negative-bg: rgba(248, 113, 113, 0.1);
+    --primary: #60a5fa;
+    --primary-dark: #3b82f6;
+    --primary-light: #93c5fd;
+    --chart-grid: #334155;
+    --chart-text: #e5e7eb;
+    --warning-bg: #1f2937;
+    --warning-text: #fbbf24;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.5;
+    transition: var(--transition);
+}
+.nav {
+    background: var(--card-bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 2rem;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow-sm);
+}
+.nav a {
+    text-decoration: none;
+    color: var(--text-secondary);
+    font-weight: 500;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    transition: var(--transition);
+}
+.nav a:hover, .nav a.active {
+    background: var(--hover-bg);
+    color: var(--primary);
+}
+.nav span {
+    margin-left: auto;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    background: var(--hover-bg);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2rem;
+}
+.theme-toggle {
+    background: var(--hover-bg);
+    border: none;
+    border-radius: 2rem;
+    padding: 0.4rem 1rem;
+    cursor: pointer;
+    font-size: 0.875rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--text-primary);
+    transition: var(--transition);
+    font-weight: 500;
+}
+.container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem; }
+.card {
+    background: var(--card-bg);
+    border-radius: 1.25rem;
+    padding: 1.5rem;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border);
+    margin-bottom: 1.5rem;
+}
+.card h1, .card h2, .card h3 { margin-bottom: 1rem; color: var(--text-primary); }
+.btn, button:not(.theme-toggle) {
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 2rem;
+    padding: 0.5rem 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition);
+}
+.btn:hover, button:hover { background: var(--primary-dark); transform: translateY(-1px); }
+input, select {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 2rem;
+    padding: 0.5rem 0.75rem;
+    color: var(--text-primary);
+}
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+th { background: var(--hover-bg); font-weight: 600; }
+.positive { color: var(--positive); }
+.negative { color: var(--negative); }
+.warning { color: var(--warning-text); background: var(--warning-bg); padding: 0.5rem; border-radius: 0.5rem; }
+@media (max-width: 640px) {
+    .container { padding: 1rem; }
+    .nav { padding: 0.5rem 1rem; }
+}

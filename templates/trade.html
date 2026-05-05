@@ -1,126 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>模拟交易 | AI Stock Assistant</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
-        /* ===== Theme Variables (same as before) ===== */
-        :root {
-            --bg-primary: #f8fafc;
-            --bg-secondary: #ffffff;
-            --card-bg: #ffffff;
-            --text-primary: #0f172a;
-            --text-secondary: #475569;
-            --text-muted: #64748b;
-            --border: #e2e8f0;
-            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
-            --hover-bg: #f1f5f9;
-            --positive: #10b981;
-            --positive-bg: rgba(16, 185, 129, 0.1);
-            --negative: #ef4444;
-            --negative-bg: rgba(239, 68, 68, 0.1);
-            --neutral: #64748b;
-            --primary: #3b82f6;
-            --primary-dark: #2563eb;
-            --primary-light: #60a5fa;
-            --chart-grid: #e2e8f0;
-            --chart-text: #334155;
-            --warning-bg: #fef3c7;
-            --warning-text: #92400e;
-            --tooltip-bg: #1e293b;
-            --transition: all 0.2s ease;
-        }
-        [data-theme="dark"] {
-            --bg-primary: #0f172a;
-            --bg-secondary: #1e293b;
-            --card-bg: #1e293b;
-            --text-primary: #f1f5f9;
-            --text-secondary: #cbd5e1;
-            --text-muted: #94a3b8;
-            --border: #334155;
-            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3);
-            --hover-bg: #334155;
-            --positive: #34d399;
-            --positive-bg: rgba(52, 211, 153, 0.1);
-            --negative: #f87171;
-            --negative-bg: rgba(248, 113, 113, 0.1);
-            --primary: #60a5fa;
-            --primary-dark: #3b82f6;
-            --primary-light: #93c5fd;
-            --chart-grid: #334155;
-            --chart-text: #e5e7eb;
-            --warning-bg: #1f2937;
-            --warning-text: #fbbf24;
-        }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', system-ui, sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            line-height: 1.5;
-            transition: var(--transition);
-        }
-        /* Navigation (unchanged) */
-        .nav {
-            background: var(--card-bg);
-            border-bottom: 1px solid var(--border);
-            padding: 0.75rem 2rem;
-            position: sticky;
-            top: 0;
-            z-index: 20;
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            flex-wrap: wrap;
-            backdrop-filter: blur(8px);
-            background-color: rgba(var(--card-bg-rgb, 30, 41, 59), 0.9);
-            box-shadow: var(--shadow-sm);
-        }
-        .nav a {
-            text-decoration: none;
-            color: var(--text-secondary);
-            font-weight: 500;
-            padding: 0.5rem 0.75rem;
-            border-radius: 0.5rem;
-            transition: var(--transition);
-        }
-        .nav a:hover, .nav a.active {
-            background: var(--hover-bg);
-            color: var(--primary);
-        }
-        .nav span {
-            margin-left: auto;
-            color: var(--text-secondary);
-            font-size: 0.875rem;
-            background: var(--hover-bg);
-            padding: 0.25rem 0.75rem;
-            border-radius: 2rem;
-        }
-        .theme-toggle {
-            background: var(--hover-bg);
-            border: none;
-            border-radius: 2rem;
-            padding: 0.4rem 1rem;
-            cursor: pointer;
-            font-size: 0.875rem;
-            display: flex;
-            align-items: center;
-            gap: 0.4rem;
-            color: var(--text-primary);
-            transition: var(--transition);
-            font-weight: 500;
-        }
-        .container { max-width: 1440px; margin: 0 auto; padding: 2rem 1.5rem; }
-        /* Summary Cards */
         .summary-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 1.25rem;
             margin-bottom: 2rem;
         }
@@ -137,16 +27,37 @@
         }
         .summary-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
         .summary-icon { font-size: 1.75rem; background: var(--hover-bg); width: 3rem; height: 3rem; border-radius: 1rem; display: flex; align-items: center; justify-content: center; }
-        .summary-content { flex: 1; }
         .summary-label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
         .summary-value { font-size: 1.75rem; font-weight: 800; line-height: 1.2; color: var(--text-primary); }
-        /* Popular Stocks */
+        .watchlist-row {
+            background: var(--card-bg);
+            border-radius: 1.25rem;
+            padding: 0.75rem 1rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+            border: 1px solid var(--border);
+        }
+        .watchlist-chip {
+            background: var(--hover-bg);
+            padding: 0.25rem 0.75rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .watchlist-chip:hover {
+            background: var(--primary);
+            color: white;
+        }
         .popular-section {
             background: var(--card-bg);
             border-radius: 1.25rem;
             padding: 1.25rem;
             margin-bottom: 2rem;
-            box-shadow: var(--shadow-sm);
             border: 1px solid var(--border);
             overflow-x: auto;
         }
@@ -154,76 +65,81 @@
         .instrument-table th, .instrument-table td { padding: 0.75rem 0.5rem; text-align: left; border-bottom: 1px solid var(--border); }
         .instrument-table tr { cursor: pointer; transition: var(--transition); }
         .instrument-table tr:hover { background: var(--hover-bg); }
-        .instrument-table th { color: var(--text-muted); font-weight: 600; font-size: 0.75rem; }
-        /* Dashboard */
         .dashboard { display: grid; grid-template-columns: 1fr 380px; gap: 2rem; }
         @media (max-width: 1000px) { .dashboard { grid-template-columns: 1fr; } }
-        /* Chart Card */
-        .chart-card, .trade-card, .holdings-card {
+        .chart-card, .trade-card, .holdings-card, .coach-card, .news-card, .history-card, .ai-stats-card {
             background: var(--card-bg);
             border-radius: 1.25rem;
             padding: 1.5rem;
-            box-shadow: var(--shadow-sm);
             border: 1px solid var(--border);
+            margin-bottom: 1.5rem;
         }
-        .search-bar { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; }
+        .search-bar { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
         .search-bar input { flex: 1; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 2rem; background: var(--bg-secondary); color: var(--text-primary); }
         .search-bar input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.2); }
-        .search-bar button { background: var(--primary); color: white; border: none; border-radius: 2rem; padding: 0.75rem 1.5rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
-        .search-bar button:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        .search-bar button { background: var(--primary); color: white; border: none; border-radius: 2rem; padding: 0.75rem 1.5rem; font-weight: 600; cursor: pointer; }
         .stock-header { margin-bottom: 1rem; }
         .price-area { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
         .current-price { font-size: 2.25rem; font-weight: 800; }
-        .change { font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 2rem; font-size: 0.875rem; }
-        .positive { background: var(--positive-bg); color: var(--positive); }
-        .negative { background: var(--negative-bg); color: var(--negative); }
         .bid-ask { display: flex; gap: 1rem; font-size: 0.875rem; margin-bottom: 1rem; }
-        .bid, .ask { background: var(--hover-bg); padding: 0.25rem 0.75rem; border-radius: 2rem; cursor: help; }
-        .depth-info { display: flex; gap: 1rem; margin-bottom: 1.5rem; padding: 0.5rem; background: var(--hover-bg); border-radius: 0.75rem; font-size: 0.75rem; }
-        .depth-info div { flex: 1; text-align: center; }
-        /* Interval Control */
-        .interval-control { display: flex; flex-wrap: wrap; gap: 0.25rem; background: var(--hover-bg); padding: 0.25rem; border-radius: 2rem; margin: 1rem 0 1rem; }
-        .interval-btn { flex: 1; background: transparent; border: none; padding: 0.5rem 0.25rem; border-radius: 2rem; font-size: 0.75rem; font-weight: 600; cursor: pointer; color: var(--text-secondary); transition: var(--transition); }
+        .interval-control {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+            background: var(--hover-bg);
+            padding: 0.25rem;
+            border-radius: 2rem;
+            margin: 1rem 0;
+        }
+        .interval-btn {
+            background: transparent;
+            border: none;
+            padding: 0.5rem 0.75rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: var(--transition);
+        }
         .interval-btn.active { background: var(--primary); color: white; }
-        .interval-btn:hover:not(.active) { background: rgba(59,130,246,0.1); color: var(--primary); }
         .chart-wrapper { position: relative; height: 380px; margin-top: 1rem; }
-        canvas { width: 100%; height: 100%; }
-        /* Learning Panel (enhanced) */
-        .learning-card { margin-top: 1.5rem; background: var(--hover-bg); border-radius: 1rem; padding: 1rem; }
-        .learning-card h3 { font-size: 1rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; font-weight: 700; }
+        .coach-card { background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%); color: white; border: none; }
+        .coach-card .insight { background: rgba(255,255,255,0.2); border-radius: 0.75rem; padding: 0.75rem; margin-top: 0.5rem; font-size: 0.9rem; }
+        .learning-card { margin-top: 1rem; background: var(--hover-bg); border-radius: 1rem; padding: 1rem; }
         .tip-box { background: var(--card-bg); border-radius: 0.75rem; padding: 0.75rem; margin: 0.75rem 0; border-left: 4px solid var(--primary); font-size: 0.875rem; }
         .glossary { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
-        .glossary-item { font-size: 0.7rem; background: var(--card-bg); padding: 0.25rem 0.75rem; border-radius: 2rem; cursor: help; transition: var(--transition); }
-        .glossary-item:hover { background: var(--primary); color: white; }
-        .warning { background: var(--warning-bg); color: var(--warning-text); padding: 0.5rem; border-radius: 0.5rem; font-size: 0.7rem; margin-top: 0.5rem; }
-        /* Trade Panel */
-        .trade-card h2 { font-size: 1.25rem; font-weight: 700; margin-bottom: 1.25rem; }
+        .glossary-item { font-size: 0.7rem; background: var(--card-bg); padding: 0.25rem 0.75rem; border-radius: 2rem; cursor: help; }
         .trade-form label { display: block; font-size: 0.75rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-muted); }
-        .trade-form input { width: 100%; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--bg-secondary); color: var(--text-primary); margin-bottom: 1rem; font-size: 0.875rem; }
-        .trade-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.2); }
+        .trade-form input { width: 100%; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--bg-secondary); color: var(--text-primary); margin-bottom: 1rem; }
         .trade-buttons { display: flex; gap: 0.75rem; }
-        .trade-buttons button { flex: 1; padding: 0.75rem; border: none; border-radius: 0.75rem; font-weight: 700; cursor: pointer; transition: var(--transition); font-size: 0.875rem; }
-        .btn-buy { background: var(--positive); color: white; }
-        .btn-buy:hover { background: #0e9f6e; transform: translateY(-1px); }
-        .btn-sell { background: var(--negative); color: white; }
-        .btn-sell:hover { background: #dc2626; transform: translateY(-1px); }
-        .trade-message { margin-top: 1rem; padding: 0.75rem; border-radius: 0.75rem; font-size: 0.875rem; text-align: center; font-weight: 500; }
-        .history-section { margin-top: 1.5rem; }
-        .history-section h2 { font-size: 1rem; font-weight: 700; margin-bottom: 0.75rem; }
-        .holdings-card { margin-top: 2rem; overflow-x: auto; }
-        .holdings-card h2 { font-size: 1.125rem; font-weight: 700; margin-bottom: 1rem; }
-        table { width: 100%; font-size: 0.875rem; border-collapse: collapse; }
-        th, td { padding: 0.75rem 0.5rem; text-align: left; border-bottom: 1px solid var(--border); }
-        th { color: var(--text-muted); font-weight: 600; font-size: 0.75rem; }
-        .clickable-row { cursor: pointer; transition: var(--transition); }
+        .btn-buy { background: var(--positive); color: white; flex: 1; padding: 0.75rem; border: none; border-radius: 0.75rem; font-weight: 700; cursor: pointer; }
+        .btn-sell { background: var(--negative); color: white; flex: 1; padding: 0.75rem; border: none; border-radius: 0.75rem; font-weight: 700; cursor: pointer; }
+        .trade-message { margin-top: 1rem; padding: 0.75rem; border-radius: 0.75rem; font-size: 0.875rem; text-align: center; }
+        .clickable-row { cursor: pointer; }
         .clickable-row:hover { background: var(--hover-bg); }
-        .profit { color: var(--positive); font-weight: 600; }
-        .loss { color: var(--negative); font-weight: 600; }
-        .refresh-btn { background: var(--primary-light); color: white; border: none; border-radius: 2rem; padding: 0.4rem 1rem; font-size: 0.75rem; cursor: pointer; transition: var(--transition); }
-        .refresh-btn:hover { background: var(--primary); }
-        .loading-spinner { display: inline-block; width: 1rem; height: 1rem; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.6s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        /* Tutorial Overlay (new) */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 1001;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: var(--card-bg);
+            max-width: 400px;
+            width: 90%;
+            border-radius: 1.25rem;
+            padding: 1.5rem;
+        }
+        .modal-buttons { display: flex; gap: 1rem; margin-top: 1rem; justify-content: flex-end; }
+        .modal-confirm { background: var(--positive); color: white; padding: 0.5rem 1rem; border-radius: 0.5rem; border: none; cursor: pointer; }
+        .modal-cancel { background: var(--hover-bg); color: var(--text-primary); padding: 0.5rem 1rem; border-radius: 0.5rem; border: none; cursor: pointer; }
         .tutorial-overlay {
             position: fixed;
             top: 0;
@@ -242,14 +158,35 @@
             width: 90%;
             border-radius: 1.5rem;
             padding: 1.5rem;
-            box-shadow: var(--shadow-lg);
             text-align: center;
-            animation: fadeIn 0.3s;
         }
-        .tutorial-card h3 { font-size: 1.5rem; margin-bottom: 1rem; color: var(--primary); }
-        .tutorial-card p { margin-bottom: 1rem; line-height: 1.5; }
-        .tutorial-card button { background: var(--primary); color: white; border: none; border-radius: 2rem; padding: 0.5rem 1.5rem; cursor: pointer; margin-top: 1rem; }
-        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .add-funds-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--card-bg);
+            border-radius: 1rem;
+            padding: 0.75rem 1rem;
+            margin-bottom: 1rem;
+            border: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+        .add-funds-bar input {
+            width: 120px;
+            padding: 0.4rem;
+            border-radius: 0.5rem;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        .add-funds-bar button {
+            background: var(--positive);
+            color: white;
+            border: none;
+            border-radius: 2rem;
+            padding: 0.4rem 1rem;
+            cursor: pointer;
+        }
         @media (max-width: 640px) {
             .container { padding: 1rem; }
             .summary-value { font-size: 1.25rem; }
@@ -266,14 +203,20 @@
         <a href="/watchlist">📋 自选股</a>
         <a href="/learn">📚 学习中心</a>
         <a href="/compare">📊 比较</a>
+        <a href="/backtest">📈 回测</a>
+        <a href="/quiz">📝 测验</a>
         <a href="/logout">🚪 登出</a>
         <span>👋 欢迎, {{ current_user.username }}</span>
         <button class="theme-toggle" id="theme-toggle">🌙 暗色</button>
-        <button class="refresh-btn" id="help-btn" style="background:var(--primary);">❓ 新手向导</button>
+        <button class="refresh-btn" id="help-btn">❓ 新手向导</button>
     </div>
 
     <div class="container">
-        <!-- Account Summary -->
+        <div id="risk-banner" class="risk-banner" style="display: none;">
+            <span>📋 您还未完成风险承受能力问卷。填写后 AI 教练能提供更精准的个性化建议。</span>
+            <a href="/questionnaire">立即填写 →</a>
+        </div>
+
         <div class="summary-grid">
             <div class="summary-card"><div class="summary-icon">💰</div><div class="summary-content"><div class="summary-label">现金余额</div><div class="summary-value" id="cash">$0.00</div></div></div>
             <div class="summary-card"><div class="summary-icon">📊</div><div class="summary-content"><div class="summary-label">持仓市值</div><div class="summary-value" id="holdings-value">$0.00</div></div></div>
@@ -281,135 +224,166 @@
             <div class="summary-card"><div class="summary-icon">📈</div><div class="summary-content"><div class="summary-label">今日盈亏</div><div class="summary-value" id="daily-pl">$0.00</div></div></div>
         </div>
 
-        <!-- Popular Stocks -->
+        <!-- 增加资金控制条 -->
+        <div class="add-funds-bar">
+            <span>➕ 增加虚拟资金：</span>
+            <input type="number" id="add-amount" value="10000" step="500" min="100" max="10000">
+            <button id="add-funds-btn">💰 增加资金</button>
+            <span id="add-funds-message" style="font-size: 0.75rem; color: var(--text-muted);"></span>
+        </div>
+
+        <div class="watchlist-row">
+            <span>⭐ 我的自选股</span>
+            <div id="watchlist-chips"></div>
+        </div>
+
         <div class="popular-section">
-            <div class="popular-title"><span>⭐ 热门股票 (点击快速查看)</span></div>
-            <table class="instrument-table" id="popular-table"><thead><tr><th>代码</th><th>价格</th><th>涨跌幅</th><th>卖出价</th><th>买入价</th></tr></thead><tbody id="popular-body"><tr><td colspan="5"><div class="loading-spinner"></div> 加载中...</td></tr></tbody></table>
+            <div><span>⭐ 热门股票 (点击快速查看)</span></div>
+            <table class="instrument-table"><thead><tr><th>代码</th><th>价格</th><th>涨跌幅</th><th>卖出价</th><th>买入价</th></tr></thead><tbody id="popular-body"><tr><td colspan="5"><div class="loading-spinner"></div> 加载中...</td></tr></tbody></table>
         </div>
 
-        <!-- Main Dashboard -->
         <div class="dashboard">
-            <!-- Left: Chart & Learning -->
-            <div class="chart-card">
-                <div class="search-bar">
-                    <input type="text" id="stock-search" placeholder="股票代码 (AAPL, TSLA...)" value="AAPL">
-                    <button onclick="searchStocks()">搜索</button>
-                    <button class="refresh-btn" onclick="refreshCurrentPrice()">🔄 刷新</button>
-                </div>
-                <div class="stock-header">
-                    <div class="stock-name" id="stock-name-display">AAPL</div>
-                    <div class="price-area">
-                        <span class="current-price" id="current-price">$--</span>
-                        <span id="change-percent" class="change"></span>
+            <div>
+                <div class="chart-card">
+                    <div class="search-bar">
+                        <input type="text" id="stock-search" placeholder="股票代码 (AAPL, TSLA...)" value="AAPL">
+                        <button onclick="searchStocks()">搜索</button>
+                        <button class="refresh-btn" onclick="refreshCurrentPrice()">🔄 刷新</button>
                     </div>
-                </div>
-                <div class="bid-ask">
-                    <span class="bid" title="卖出价: 您卖出股票能立即成交的价格">卖出价: <span id="sell-price">--</span></span>
-                    <span class="ask" title="买入价: 您买入股票能立即成交的价格">买入价: <span id="buy-price">--</span></span>
-                </div>
-                <div class="depth-info">
-                    <div>📊 卖盘深度: <span id="ask-depth">--</span></div>
-                    <div>📊 买盘深度: <span id="bid-depth">--</span></div>
+                    <div class="stock-header">
+                        <div class="stock-name" id="stock-name-display">AAPL</div>
+                        <div class="price-area">
+                            <span class="current-price" id="current-price">$--</span>
+                            <span id="change-percent" class="change"></span>
+                        </div>
+                    </div>
+                    <div class="bid-ask">
+                        <span>卖出价: <span id="sell-price">--</span></span>
+                        <span>买入价: <span id="buy-price">--</span></span>
+                    </div>
+                    <div class="interval-control" id="interval-control">
+                        <button data-interval="5m" class="interval-btn">5m</button>
+                        <button data-interval="1h" class="interval-btn">1H</button>
+                        <button data-interval="1d" class="interval-btn active">1D</button>
+                        <button data-interval="1wk" class="interval-btn">1W</button>
+                        <button data-interval="1mo" class="interval-btn">1M</button>
+                        <button data-interval="3mo" class="interval-btn">3M</button>
+                        <button data-interval="1y" class="interval-btn">1Y</button>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                    <div class="learning-card">
+                        <h3>📚 学习区 · 当前提示</h3>
+                        <div class="tip-box" id="tip-content">正在分析市场数据...</div>
+                        <div class="glossary">
+                            <div class="glossary-item" title="卖出价 – 您卖出能立即成交的价格">💰 卖出价 (Bid)</div>
+                            <div class="glossary-item" title="买入价 – 您买入能立即成交的价格">💰 买入价 (Ask)</div>
+                            <div class="glossary-item" title="相对强弱指数，>70超买，<30超卖">📈 RSI</div>
+                            <div class="glossary-item" title="指数平滑移动平均线，快线上穿慢线为买入信号">📊 MACD</div>
+                        </div>
+                        <div class="warning">⚠️ 模拟交易练习建议：每次下单不超过总资产的2%，并设止损。市场有风险。</div>
+                    </div>
                 </div>
 
-                <!-- Interval Control -->
-                <div class="interval-control">
-                    <button data-interval="5m" class="interval-btn">5m</button>
-                    <button data-interval="1h" class="interval-btn active">1H</button>
-                    <button data-interval="5h" class="interval-btn">5H</button>
-                    <button data-interval="1d" class="interval-btn">1D</button>
-                    <button data-interval="1wk" class="interval-btn">1W</button>
-                    <button data-interval="1mo" class="interval-btn">1M</button>
-                    <button data-interval="3mo" class="interval-btn">3M</button>
-                    <button data-interval="1y" class="interval-btn">1Y</button>
+                <div class="history-card">
+                    <h3>📈 现金余额历史变化</h3>
+                    <canvas id="portfolioHistoryChart" height="150" style="width:100%; height:150px;"></canvas>
                 </div>
 
-                <div class="chart-wrapper">
-                    <canvas id="priceChart"></canvas>
-                </div>
-
-                <!-- Enhanced Learning Panel with Glossary and Tips -->
-                <div class="learning-card">
-                    <h3>📚 新手学习区</h3>
-                    <div class="tip-box" id="trade-tip">
-                        <div style="font-weight: 600; margin-bottom: 0.25rem;">💡 当前交易提示</div>
-                        <div id="tip-content">正在分析市场数据...</div>
-                    </div>
-                    <div class="glossary">
-                        <div class="glossary-item" title="卖一价 – 市场中最高的买入报价">💰 买入价 (Ask)</div>
-                        <div class="glossary-item" title="买一价 – 市场中最低的卖出报价">💰 卖出价 (Bid)</div>
-                        <div class="glossary-item" title="相对强弱指数，衡量超买/超卖。>70超买，<30超卖。">📈 RSI</div>
-                        <div class="glossary-item" title="指数平滑移动平均线，快线上穿慢线为买入信号。">📊 MACD</div>
-                        <div class="glossary-item" title="市价单 – 立即以当前市价成交">⚡ 市价单</div>
-                        <div class="glossary-item" title="限价单 – 设定价格等待成交 (模拟交易目前仅支持市价)">⏰ 限价单</div>
-                    </div>
-                    <div class="warning">
-                        ⚠️ 模拟交易练习建议：每次下单不超过总资产的2%，并设置止损（假设下跌5%即卖出）。市场有风险，切勿投入真实资金盲目跟单。
-                    </div>
+                <div class="news-card">
+                    <h3>📰 最新资讯 · <span id="news-ticker">AAPL</span></h3>
+                    <div id="news-list">加载中...</div>
                 </div>
             </div>
 
-            <!-- Right: Trading & History -->
-            <div class="trade-card">
-                <h2>⚡ 快速下单</h2>
-                <div class="trade-form">
-                    <label>股票代码</label>
-                    <input type="text" id="trade-ticker" value="AAPL">
-                    <label>数量 (股)</label>
-                    <input type="number" id="trade-shares" min="1" value="1">
-                    <div class="trade-buttons">
-                        <button class="btn-buy" onclick="executeTrade('buy')">买入</button>
-                        <button class="btn-sell" onclick="executeTrade('sell')">卖出</button>
-                    </div>
-                    <div id="trade-message" class="trade-message"></div>
+            <div>
+                <div class="coach-card" id="coach-card">
+                    <h3>🎓 AI 教练洞察</h3>
+                    <p>您的风险偏好: <strong id="user-risk-label">加载中...</strong></p>
+                    <div class="insight" id="coach-insight"><div class="loading-spinner"></div> 分析中...</div>
+                    <div class="badge" id="confidence-badge"></div>
                 </div>
-                <div class="history-section">
-                    <h2>📜 交易历史</h2>
-                    <table id="history-table">
-                        <thead><tr><th>时间</th><th>代码</th><th>操作</th><th>数量</th><th>价格</th></tr></thead>
-                        <tbody></tbody>
-                    </table>
+
+                <div class="ai-stats-card">
+                    <h3>📊 AI 推荐表现追踪</h3>
+                    <div id="ai-stats-content">加载中...</div>
+                </div>
+
+                <div class="trade-card">
+                    <h2>⚡ 快速下单</h2>
+                    <div class="trade-form">
+                        <label>股票代码</label>
+                        <input type="text" id="trade-ticker" value="AAPL">
+                        <label>数量 (股)</label>
+                        <input type="number" id="trade-shares" min="1" value="1">
+                        <div class="trade-buttons">
+                            <button class="btn-buy" id="buy-btn">买入</button>
+                            <button class="btn-sell" id="sell-btn">卖出</button>
+                        </div>
+                        <div id="trade-message" class="trade-message"></div>
+                    </div>
+                    <div class="history-section">
+                        <h2>📜 交易历史</h2>
+                        <table><thead><tr><th>时间</th><th>代码</th><th>操作</th><th>数量</th><th>价格</th></tr></thead><tbody id="history-body"></tbody></table>
+                    </div>
+                </div>
+
+                <div class="holdings-card">
+                    <h2>📋 当前持仓</h2>
+                    <table><thead><tr><th>代码</th><th>数量</th><th>成本价</th><th>现价</th><th>市值</th><th>盈亏</th></tr></thead><tbody id="holdings-body"></tbody></table>
                 </div>
             </div>
-        </div>
-
-        <!-- Holdings Table -->
-        <div class="holdings-card">
-            <h2>📋 当前持仓</h2>
-            <table id="holdings-table">
-                <thead><tr><th>代码</th><th>数量</th><th>成本价</th><th>现价</th><th>市值</th><th>盈亏</th></tr></thead>
-                <tbody></tbody>
-            </table>
         </div>
     </div>
 
-    <!-- Tutorial Overlay -->
+    <div id="tradeModal" class="modal">
+        <div class="modal-content">
+            <h3>确认交易</h3>
+            <p id="modal-details"></p>
+            <div class="modal-buttons">
+                <button class="modal-cancel" id="modal-cancel">取消</button>
+                <button class="modal-confirm" id="modal-confirm">确认</button>
+            </div>
+        </div>
+    </div>
+
     <div id="tutorialOverlay" class="tutorial-overlay">
         <div class="tutorial-card">
             <h3>🎯 新手向导</h3>
             <p><strong>1️⃣ 查看股票行情</strong><br>点击热门股票或输入代码，查看实时价格、K线图和技术指标。</p>
-            <p><strong>2️⃣ 分析市场情绪</strong><br>右侧提示区会显示RSI、MACD和新闻情感，帮您判断买卖时机。</p>
-            <p><strong>3️⃣ 模拟交易</strong><br>输入股票代码和数量，点击买入/卖出，使用虚拟资金练习。</p>
-            <p><strong>4️⃣ 持仓管理</strong><br>下方表格显示您的持仓和盈亏，点击任意持仓可快速切换到该股票。</p>
+            <p><strong>2️⃣ 分析市场情绪</strong><br>右侧AI教练会显示RSI、MACD和新闻情感，帮助判断时机。</p>
+            <p><strong>3️⃣ 模拟交易</strong><br>输入代码和数量，点击买入/卖出，使用虚拟资金练习。</p>
+            <p><strong>4️⃣ 持仓管理</strong><br>下方表格显示您的持仓和盈亏，点击任意持仓快速切换。</p>
+            <p><strong>5️⃣ AI表现追踪</strong><br>查看AI推荐的历史准确率，了解系统可靠性。</p>
+            <p><strong>6️⃣ 新功能</strong><br>回测、测验已上线，欢迎体验！</p>
             <button id="closeTutorial">开始模拟交易 →</button>
         </div>
     </div>
 
     <script>
-        // --- Global variables ---
+        // ---------- Global variables ----------
         let priceChart = null;
+        let portfolioHistoryChart = null;
         let currentTicker = 'AAPL';
-        let currentInterval = '1h';
+        let currentInterval = '1d';
         let pollingInterval = null;
+        let pendingTrade = null;
         const POPULAR_TICKERS = ['AAPL', 'MSFT', 'GOOGL', 'TSLA', 'NVDA', 'JNJ', 'KO', 'PG', 'WMT', 'V'];
+        const userRisk = "{{ current_user.risk_tolerance if current_user.risk_tolerance else '' }}";
+        const riskMap = {'conservative': '保守型', 'moderate': '稳健型', 'aggressive': '进取型'};
+        const riskDisplay = riskMap[userRisk] || '未填写';
+        document.getElementById('user-risk-label').innerText = riskDisplay;
+        if (!userRisk) document.getElementById('risk-banner').style.display = 'flex';
 
-        // --- Theme handling ---
+        // Theme handling
         function setTheme(theme) {
             document.documentElement.setAttribute('data-theme', theme);
             localStorage.setItem('theme', theme);
             const btn = document.getElementById('theme-toggle');
             btn.innerHTML = theme === 'dark' ? '☀️ 亮色' : '🌙 暗色';
-            if (currentTicker) refreshChart();
+            if (priceChart) refreshChart();
+            if (portfolioHistoryChart) drawPortfolioHistory();
         }
         function toggleTheme() {
             const cur = document.documentElement.getAttribute('data-theme') || 'light';
@@ -419,11 +393,22 @@
         if (savedTheme) setTheme(savedTheme);
         else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
         else setTheme('light');
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
 
-        // --- Chart functions ---
+        // Helper fetch with retry
+        async function fetchWithRetry(url, retries = 2) {
+            for (let i = 0; i <= retries; i++) {
+                try {
+                    const res = await fetch(url);
+                    if (res.ok) return await res.json();
+                    if (i === retries) throw new Error(`HTTP ${res.status}`);
+                } catch(e) { if (i === retries) throw e; }
+            }
+        }
+
+        // Chart functions
         async function fetchChartData(ticker, interval) {
-            const res = await fetch(`/api/historical/${ticker}?interval=${interval}`);
-            return res.json();
+            return await fetchWithRetry(`/api/historical/${ticker}?interval=${interval}`);
         }
         function updateChart(dates, closes, ticker, interval) {
             const ctx = document.getElementById('priceChart').getContext('2d');
@@ -431,94 +416,143 @@
             const style = getComputedStyle(document.documentElement);
             const gridColor = style.getPropertyValue('--chart-grid').trim();
             const textColor = style.getPropertyValue('--chart-text').trim();
-            const lineColor = style.getPropertyValue('--primary').trim();
-            const dataset = {
-                label: `${ticker} 收盘价`,
-                data: closes,
-                borderColor: lineColor,
-                borderWidth: 2,
-                pointRadius: 0,
-                pointHoverRadius: 4,
-                tension: 0.2,
-                fill: false
-            };
-            let chartOptions = {
-                type: 'line',
-                data: { datasets: [dataset] },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: true,
-                    plugins: {
-                        tooltip: { callbacks: { label: ctx => `$${ctx.raw.toFixed(2)}` } },
-                        legend: { display: true, position: 'top', labels: { font: { size: 11 } } }
-                    },
-                    scales: {
-                        y: { grid: { color: gridColor }, ticks: { callback: v => '$' + v, font: { size: 10, color: textColor } } }
-                    }
-                }
-            };
-            if (['5m', '1h', '5h'].includes(interval)) {
-                const dateObjects = dates.map(d => new Date(d));
-                chartOptions.data.labels = dateObjects;
-                let step = 5, unit = 'minute';
-                if (interval === '1h') step = 60;
-                if (interval === '5h') step = 300;
-                chartOptions.options.scales.x = {
-                    type: 'time',
-                    time: { unit: unit, stepSize: step, displayFormats: { minute: 'HH:mm' } },
-                    grid: { display: false, drawBorder: true, color: gridColor },
-                    ticks: { font: { size: 10, color: textColor } }
-                };
+            let labels = dates;
+            if (!['5m', '1h'].includes(interval)) {
+                labels = dates.map(d => d.split(' ')[0].slice(5));
             } else {
-                const labels = dates.map(d => d.split(' ')[0].slice(5));
-                chartOptions.data.labels = labels;
-                chartOptions.options.scales.x = {
-                    grid: { display: false, drawBorder: true, color: gridColor },
-                    ticks: { autoSkip: true, maxTicksLimit: 8, font: { size: 10, color: textColor } }
-                };
+                labels = dates.map(d => d.split(' ')[1]?.slice(0,5) || d);
             }
-            priceChart = new Chart(ctx, chartOptions);
-            setTimeout(() => { if (priceChart) priceChart.resize(); }, 100);
+            priceChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: labels, datasets: [{ label: `${ticker} 收盘价`, data: closes, borderColor: style.getPropertyValue('--primary').trim(), borderWidth: 2, pointRadius: 0, tension: 0.2, fill: false }] },
+                options: { responsive: true, maintainAspectRatio: true, plugins: { tooltip: { callbacks: { label: ctx => `$${ctx.raw.toFixed(2)}` } } }, scales: { y: { grid: { color: gridColor }, ticks: { callback: v => '$' + v, color: textColor } }, x: { ticks: { autoSkip: true, maxTicksLimit: 8, color: textColor } } } }
+            });
         }
         async function refreshChart() {
-            const data = await fetchChartData(currentTicker, currentInterval);
-            if (data.dates && data.closes && data.dates.length > 0) updateChart(data.dates, data.closes, currentTicker, currentInterval);
+            try {
+                const data = await fetchChartData(currentTicker, currentInterval);
+                if (data.dates && data.closes && data.dates.length) updateChart(data.dates, data.closes, currentTicker, currentInterval);
+                else document.getElementById('priceChart').getContext('2d').clearRect(0,0,500,300);
+            } catch(e) { console.error('Chart error', e); }
         }
 
-        // --- Technical & sentiment for tip ---
-        async function fetchTechnical(ticker) {
-            try { const res = await fetch(`/api/technical/${ticker}`); if (!res.ok) return null; return await res.json(); } catch(e) { return null; }
-        }
+        // Technical & sentiment for tip
+        async function fetchTechnical(ticker) { try { return await fetchWithRetry(`/api/technical/${ticker}`); } catch(e) { return null; } }
         async function updateTradeTip() {
             const tech = await fetchTechnical(currentTicker);
-            const sentimentRes = await fetch(`/api/sentiment/${currentTicker}`);
-            const sentimentData = await sentimentRes.json();
-            const avgSentiment = sentimentData.average_sentiment || 0;
+            const sentRes = await fetchWithRetry(`/api/sentiment/${currentTicker}`).catch(() => ({ average_sentiment: 0 }));
+            const avgSent = sentRes.average_sentiment || 0;
             let tip = '';
-            let rsi = tech?.rsi, macd = tech?.macd?.macd, signal = tech?.macd?.signal;
-            if (rsi !== undefined && rsi !== null) {
-                if (rsi > 70) tip += `📈 RSI 为 ${rsi}，处于超买区域，可能即将回调，建议谨慎追高。 `;
-                else if (rsi < 30) tip += `📉 RSI 为 ${rsi}，处于超卖区域，可能即将反弹，可关注买入机会。 `;
-                else tip += `➖ RSI 为 ${rsi}，处于中性区域。 `;
-            } else tip += `❓ RSI 数据暂不可用。 `;
-            if (macd !== undefined && signal !== undefined) {
-                if (macd > signal) tip += `📊 MACD 线在信号线之上，短期趋势偏强。 `;
-                else tip += `📊 MACD 线在信号线之下，短期趋势偏弱。 `;
-            } else tip += `❓ MACD 数据暂不可用。 `;
-            if (avgSentiment !== undefined) {
-                if (avgSentiment > 0.2) tip += `📰 新闻情感正面，市场情绪乐观。 `;
-                else if (avgSentiment < -0.2) tip += `📰 新闻情感负面，市场情绪悲观。 `;
-                else tip += `📰 新闻情感中性。 `;
-            }
-            if (tip === '') tip = '暂无足够数据，请稍后刷新。';
-            document.getElementById('tip-content').innerHTML = tip;
+            if (tech?.rsi) tip += (tech.rsi > 70 ? `📈 RSI ${tech.rsi} 超买区，谨慎追高。 ` : (tech.rsi < 30 ? `📉 RSI ${tech.rsi} 超卖区，关注反弹。 ` : `➖ RSI ${tech.rsi} 中性。 `));
+            if (tech?.macd?.macd && tech?.macd?.signal) tip += (tech.macd.macd > tech.macd.signal ? '📊 MACD金叉，短期偏强。 ' : '📊 MACD死叉，短期偏弱。 ');
+            tip += (avgSent > 0.2 ? '📰 新闻正面。' : (avgSent < -0.2 ? '📰 新闻负面。' : '📰 新闻中性。'));
+            document.getElementById('tip-content').innerHTML = tip || '暂无足够数据。';
         }
 
-        // --- Price & market data ---
-        async function fetchStockInfo(ticker) {
-            const res = await fetch(`/api/stock/${ticker}`);
-            return res.json();
+        // Coach insight
+        let lastSentiment = 0;
+        async function updateCoachInsight() {
+            const coachDiv = document.getElementById('coach-insight');
+            const badgeDiv = document.getElementById('confidence-badge');
+            coachDiv.innerHTML = '<div class="loading-spinner"></div> 分析中...';
+            try {
+                const recs = await fetchWithRetry('/api/recommendations?limit=10');
+                const stockRec = recs.find(r => r.ticker === currentTicker);
+                const sentRes = await fetchWithRetry(`/api/sentiment/${currentTicker}`);
+                const avgSent = sentRes.average_sentiment || 0;
+                let trendArrow = '';
+                if (lastSentiment !== 0) trendArrow = avgSent > lastSentiment ? '↑' : (avgSent < lastSentiment ? '↓' : '');
+                lastSentiment = avgSent;
+                if (stockRec) {
+                    coachDiv.innerHTML = `<p>✅ <strong>${stockRec.name}</strong> 符合您的${riskDisplay}偏好。</p><p>📊 情感: ${stockRec.sentiment_label} (${stockRec.avg_sentiment}) ${trendArrow}</p><p>💡 ${stockRec.reason}</p>`;
+                    badgeDiv.innerHTML = `🔮 置信度: ${(stockRec.confidence * 100).toFixed(0)}% ${trendArrow}`;
+                } else {
+                    let reasons = [];
+                    const tech = await fetchTechnical(currentTicker);
+                    if (userRisk === 'conservative' && tech?.rsi && (tech.rsi > 70 || tech.rsi < 30)) reasons.push("该股票波动较大，可能不适合保守型投资者。");
+                    if (avgSent > 0.2) reasons.push("新闻情感正面。");
+                    else if (avgSent < -0.2) reasons.push("新闻情感负面，请谨慎。");
+                    if (reasons.length === 0) reasons.push("未在推荐列表中，请结合技术指标判断。");
+                    coachDiv.innerHTML = `<p>ℹ️ ${reasons.join(' ')}</p><p>📈 RSI: ${tech?.rsi ?? 'N/A'} | 新闻情感: ${avgSent.toFixed(2)}</p>`;
+                    badgeDiv.innerHTML = '';
+                }
+            } catch(e) { coachDiv.innerHTML = '<p>⚠️ 无法获取建议。 <button class="retry-btn" onclick="updateCoachInsight()">重试</button></p>'; }
         }
+
+        // AI Stats
+        async function loadAIStats() {
+            const statsDiv = document.getElementById('ai-stats-content');
+            try {
+                const stats = await fetchWithRetry('/api/ai/stats');
+                statsDiv.innerHTML = `
+                    <p>📊 总推荐次数: <strong>${stats.total_recommendations}</strong></p>
+                    <p>📈 1天准确率: <strong>${(stats.accuracy_1d * 100).toFixed(1)}%</strong></p>
+                    <p>📉 7天准确率: <strong>${(stats.accuracy_7d * 100).toFixed(1)}%</strong></p>
+                    <p>🎯 平均置信度: <strong>${(stats.avg_confidence * 100).toFixed(1)}%</strong></p>
+                    <div class="warning" style="font-size:0.7rem;">* 准确率 = 推荐后价格上涨的比例</div>
+                `;
+            } catch(e) { statsDiv.innerHTML = '<p>无法加载AI表现数据。</p>'; }
+        }
+
+        // News
+        async function loadNews(ticker) {
+            const newsDiv = document.getElementById('news-list');
+            newsDiv.innerHTML = '<div class="loading-spinner"></div> 加载中...';
+            try {
+                const data = await fetchWithRetry(`/api/news/${ticker}`);
+                if (data.news && data.news.length) {
+                    let html = '';
+                    data.news.forEach(item => { html += `<div class="news-item"><a href="${item.url}" target="_blank">${item.title}</a><div class="news-meta">${item.source} · ${item.published}</div></div>`; });
+                    newsDiv.innerHTML = html;
+                } else newsDiv.innerHTML = '<p class="warning">暂无相关新闻。</p>';
+            } catch(e) { newsDiv.innerHTML = '<p>加载失败。 <button class="retry-btn" onclick="loadNews(currentTicker)">重试</button></p>'; }
+        }
+
+        // Portfolio history chart
+        async function drawPortfolioHistory() {
+            try {
+                const portfolio = await fetchWithRetry('/api/portfolio');
+                const initialCash = portfolio.cash;
+                const transactions = await fetchWithRetry('/api/transactions');
+                let points = [{ date: new Date(Date.now() - 30*24*60*60*1000).toISOString().split('T')[0], balance: initialCash }];
+                let balance = initialCash;
+                for (let tx of transactions.reverse()) {
+                    const txDate = tx.timestamp.split(' ')[0];
+                    if (tx.type === '买入') balance -= tx.shares * tx.price;
+                    else balance += tx.shares * tx.price;
+                    points.push({ date: txDate, balance: balance });
+                }
+                points.push({ date: new Date().toISOString().split('T')[0], balance: balance });
+                const ctx = document.getElementById('portfolioHistoryChart').getContext('2d');
+                if (portfolioHistoryChart) portfolioHistoryChart.destroy();
+                const style = getComputedStyle(document.documentElement);
+                portfolioHistoryChart = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels: points.map(p => p.date), datasets: [{ label: '现金余额 ($)', data: points.map(p => p.balance), borderColor: style.getPropertyValue('--primary').trim(), backgroundColor: 'rgba(59,130,246,0.1)', fill: true, tension: 0.2, pointRadius: 0 }] },
+                    options: { responsive: true, maintainAspectRatio: true, plugins: { tooltip: { callbacks: { label: ctx => `$${ctx.raw.toFixed(2)}` } } }, scales: { y: { ticks: { callback: v => '$' + v } } } }
+                });
+            } catch(e) { console.error('Portfolio history error', e); }
+        }
+
+        // Watchlist
+        async function loadWatchlist() {
+            try {
+                const data = await fetchWithRetry('/api/watchlist');
+                const chipsDiv = document.getElementById('watchlist-chips');
+                chipsDiv.innerHTML = '';
+                data.forEach(item => {
+                    const chip = document.createElement('span');
+                    chip.className = 'watchlist-chip';
+                    chip.innerText = item.ticker;
+                    chip.onclick = () => selectTicker(item.ticker);
+                    chipsDiv.appendChild(chip);
+                });
+                if (data.length === 0) chipsDiv.innerHTML = '<span class="warning" style="font-size:0.7rem;">暂无自选股，可去自选股页面添加。</span>';
+            } catch(e) {}
+        }
+
+        // Stock info & price
+        async function fetchStockInfo(ticker) { return await fetchWithRetry(`/api/stock/${ticker}`); }
         async function fetchYesterdayClose(ticker) {
             const data = await fetchChartData(ticker, '1d');
             if (data.closes && data.closes.length >= 2) return data.closes[data.closes.length - 2];
@@ -530,60 +564,49 @@
             document.getElementById('stock-name-display').innerHTML = ticker;
             document.getElementById('current-price').innerHTML = `$${info.current_price.toFixed(2)}`;
             const changeClass = info.change >= 0 ? 'positive' : 'negative';
-            const changePercent = `${info.change > 0 ? '+' : ''}${info.change_percent}%`;
-            document.getElementById('change-percent').innerHTML = changePercent;
+            document.getElementById('change-percent').innerHTML = `${info.change > 0 ? '+' : ''}${info.change_percent}%`;
             document.getElementById('change-percent').className = `change ${changeClass}`;
             const ask = info.current_price + 0.05;
             const bid = info.current_price - 0.05;
             document.getElementById('sell-price').innerHTML = `$${bid.toFixed(2)}`;
             document.getElementById('buy-price').innerHTML = `$${ask.toFixed(2)}`;
-            document.getElementById('ask-depth').innerHTML = (Math.floor(Math.random() * 5000) + 1000).toLocaleString();
-            document.getElementById('bid-depth').innerHTML = (Math.floor(Math.random() * 5000) + 1000).toLocaleString();
             return info;
         }
         async function refreshCurrentPrice() {
             await updatePriceAndDepth(currentTicker);
             await updateTradeTip();
+            await updateCoachInsight();
             await loadPortfolio();
+            await loadHistory();
+            await drawPortfolioHistory();
         }
 
-        // --- Portfolio & Transactions ---
+        // Portfolio & transactions
         async function loadPortfolio() {
-            const res = await fetch('/api/portfolio');
-            const data = await res.json();
+            const data = await fetchWithRetry('/api/portfolio');
             document.getElementById('cash').innerHTML = `$${data.cash.toFixed(2)}`;
             let holdingsValue = 0;
-            let tbody = document.querySelector('#holdings-table tbody');
+            let tbody = document.getElementById('holdings-body');
             tbody.innerHTML = '';
             for (let item of data.holdings) {
                 holdingsValue += item.value;
                 const profitClass = item.profit_loss >= 0 ? 'profit' : 'loss';
-                tbody.innerHTML += `<tr class="clickable-row" onclick="selectTicker('${item.ticker}')">
-                    <td><strong>${item.ticker}</strong></td>
-                    <td>${item.shares}</td>
-                    <td>$${item.avg_price}</td>
-                    <td>$${item.current_price}</td>
-                    <td>$${item.value.toFixed(2)}</td>
-                    <td class="${profitClass}">$${item.profit_loss.toFixed(2)}</td>
-                </tr>`;
+                tbody.innerHTML += `<tr class="clickable-row" onclick="selectTicker('${item.ticker}')"><td><strong>${item.ticker}</strong></td><td>${item.shares}</td><td>$${item.avg_price}</td><td>$${item.current_price}</td><td>$${item.value.toFixed(2)}</td><td class="${profitClass}">$${item.profit_loss.toFixed(2)}</td></tr>`;
             }
             document.getElementById('holdings-value').innerHTML = `$${holdingsValue.toFixed(2)}`;
             document.getElementById('total').innerHTML = `$${data.total_value.toFixed(2)}`;
-            if (data.holdings.length > 0) {
-                let dailyPL = 0;
-                for (let item of data.holdings) {
-                    const yesterday = await fetchYesterdayClose(item.ticker);
-                    if (yesterday) dailyPL += item.shares * (item.current_price - yesterday);
-                }
-                const dailyElem = document.getElementById('daily-pl');
-                dailyElem.innerHTML = `${dailyPL >= 0 ? '+' : ''}$${dailyPL.toFixed(2)}`;
-                dailyElem.className = dailyPL >= 0 ? 'positive' : 'negative';
+            let dailyPL = 0;
+            for (let item of data.holdings) {
+                const yesterday = await fetchYesterdayClose(item.ticker);
+                if (yesterday) dailyPL += item.shares * (item.current_price - yesterday);
             }
+            const dailyElem = document.getElementById('daily-pl');
+            dailyElem.innerHTML = `${dailyPL >= 0 ? '+' : ''}$${dailyPL.toFixed(2)}`;
+            dailyElem.className = dailyPL >= 0 ? 'positive' : 'negative';
         }
         async function loadHistory() {
-            const res = await fetch('/api/transactions');
-            const data = await res.json();
-            let tbody = document.querySelector('#history-table tbody');
+            const data = await fetchWithRetry('/api/transactions');
+            let tbody = document.getElementById('history-body');
             tbody.innerHTML = '';
             data.forEach(item => {
                 const row = tbody.insertRow();
@@ -595,62 +618,59 @@
                 row.cells[2].className = item.type === '买入' ? 'positive' : 'negative';
             });
         }
-        async function executeTrade(action) {
-            const ticker = document.getElementById('trade-ticker').value.trim().toUpperCase();
-            const shares = parseInt(document.getElementById('trade-shares').value);
-            if (!ticker || shares <= 0) {
-                document.getElementById('trade-message').innerHTML = '❌ 请输入有效股票代码和数量';
-                return;
-            }
+
+        // Trade modal
+        function showTradeModal(action, ticker, shares, price) {
+            const cashElem = document.getElementById('cash');
+            let currentCash = parseFloat(cashElem.innerText.replace('$', ''));
+            const cost = shares * price;
+            const newCash = action === 'buy' ? currentCash - cost : currentCash + cost;
+            const details = action === 'buy' ? `买入 ${shares} 股 ${ticker}，价格 $${price.toFixed(2)}，共需 $${cost.toFixed(2)}。交易后现金: $${newCash.toFixed(2)}。` : `卖出 ${shares} 股 ${ticker}，价格 $${price.toFixed(2)}，将获得 $${cost.toFixed(2)}。交易后现金: $${newCash.toFixed(2)}。`;
+            document.getElementById('modal-details').innerHTML = details;
+            pendingTrade = { action, ticker, shares, price };
+            document.getElementById('tradeModal').style.display = 'flex';
+        }
+        async function confirmTrade() {
+            if (!pendingTrade) return;
+            const { action, ticker, shares, price } = pendingTrade;
             const msgDiv = document.getElementById('trade-message');
             msgDiv.innerHTML = '<div class="loading-spinner"></div> 处理中...';
             try {
-                const res = await fetch('/api/trade', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ticker, shares, action })
-                });
+                const res = await fetch('/api/trade', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticker, shares, action }) });
                 const data = await res.json();
                 if (res.ok) {
                     msgDiv.innerHTML = `✅ ${action === 'buy' ? '买入' : '卖出'} ${shares} 股 ${ticker} 成功！ 剩余现金: $${data.cash}`;
                     msgDiv.style.background = 'var(--positive-bg)';
-                    msgDiv.style.color = 'var(--positive)';
-                    await loadPortfolio();
-                    await loadHistory();
+                    await loadPortfolio(); await loadHistory(); await drawPortfolioHistory();
                     if (currentTicker === ticker) await refreshCurrentPrice();
-                } else {
-                    msgDiv.innerHTML = '❌ ' + (data.error || '交易失败');
-                    msgDiv.style.background = 'var(--negative-bg)';
-                    msgDiv.style.color = 'var(--negative)';
-                }
-            } catch (err) {
-                msgDiv.innerHTML = '❌ 网络错误';
-                msgDiv.style.background = 'var(--negative-bg)';
-            }
+                } else { msgDiv.innerHTML = '❌ ' + (data.error || '交易失败'); msgDiv.style.background = 'var(--negative-bg)'; }
+            } catch(err) { msgDiv.innerHTML = '❌ 网络错误'; }
+            document.getElementById('tradeModal').style.display = 'none';
+            pendingTrade = null;
         }
+        function cancelTrade() { document.getElementById('tradeModal').style.display = 'none'; pendingTrade = null; }
+        document.getElementById('modal-confirm').onclick = confirmTrade;
+        document.getElementById('modal-cancel').onclick = cancelTrade;
 
-        // --- Stock selection ---
+        // Stock selection
         async function selectTicker(ticker) {
             currentTicker = ticker;
             document.getElementById('trade-ticker').value = ticker;
             document.getElementById('stock-search').value = ticker;
+            document.getElementById('news-ticker').innerText = ticker;
             await refreshCurrentPrice();
             await refreshChart();
+            await loadNews(ticker);
         }
-        async function searchStocks() {
-            const query = document.getElementById('stock-search').value.trim().toUpperCase();
-            if (!query) return;
-            await selectTicker(query);
-        }
+        async function searchStocks() { const query = document.getElementById('stock-search').value.trim().toUpperCase(); if (query) await selectTicker(query); }
 
-        // --- Popular stocks table ---
+        // Popular stocks
         async function loadPopularStocks() {
             const tbody = document.getElementById('popular-body');
-            const promises = POPULAR_TICKERS.map(t => fetchStockInfo(t));
-            const stocks = await Promise.all(promises);
+            const stocks = await Promise.all(POPULAR_TICKERS.map(t => fetchStockInfo(t).catch(() => null)));
             tbody.innerHTML = '';
             for (let s of stocks) {
-                if (!s || s.error) continue;
+                if (!s) continue;
                 const changeClass = s.change >= 0 ? 'positive' : 'negative';
                 const sign = s.change > 0 ? '+' : '';
                 const row = tbody.insertRow();
@@ -663,7 +683,7 @@
             }
         }
 
-        // --- Interval buttons ---
+        // Interval buttons
         document.querySelectorAll('.interval-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('.interval-btn').forEach(b => b.classList.remove('active'));
@@ -673,30 +693,93 @@
             });
         });
 
-        // --- Tutorial overlay ---
+        // Trade buttons
+        document.getElementById('buy-btn').onclick = async () => {
+            const ticker = document.getElementById('trade-ticker').value.trim().toUpperCase();
+            const shares = parseInt(document.getElementById('trade-shares').value);
+            if (!ticker || shares <= 0) { document.getElementById('trade-message').innerHTML = '❌ 请输入有效股票代码和数量'; return; }
+            const info = await fetchStockInfo(ticker);
+            if (!info || info.error) { document.getElementById('trade-message').innerHTML = '❌ 无法获取股票价格'; return; }
+            showTradeModal('buy', ticker, shares, info.current_price);
+        };
+        document.getElementById('sell-btn').onclick = async () => {
+            const ticker = document.getElementById('trade-ticker').value.trim().toUpperCase();
+            const shares = parseInt(document.getElementById('trade-shares').value);
+            if (!ticker || shares <= 0) { document.getElementById('trade-message').innerHTML = '❌ 请输入有效股票代码和数量'; return; }
+            const info = await fetchStockInfo(ticker);
+            if (!info || info.error) { document.getElementById('trade-message').innerHTML = '❌ 无法获取股票价格'; return; }
+            showTradeModal('sell', ticker, shares, info.current_price);
+        };
+
+        // Tutorial
         const tutorialOverlay = document.getElementById('tutorialOverlay');
-        const helpBtn = document.getElementById('help-btn');
-        helpBtn.addEventListener('click', () => { tutorialOverlay.style.display = 'flex'; });
-        document.getElementById('closeTutorial').addEventListener('click', () => { tutorialOverlay.style.display = 'none'; });
-        // Show tutorial only once per session? You can decide; for now, show on first visit if needed.
-        if (!localStorage.getItem('tutorialSeen')) {
-            setTimeout(() => { tutorialOverlay.style.display = 'flex'; }, 500);
-            localStorage.setItem('tutorialSeen', 'true');
+        document.getElementById('help-btn').onclick = () => tutorialOverlay.style.display = 'flex';
+        document.getElementById('closeTutorial').onclick = () => tutorialOverlay.style.display = 'none';
+        if (!localStorage.getItem('tutorialSeen')) { setTimeout(() => tutorialOverlay.style.display = 'flex', 500); localStorage.setItem('tutorialSeen', 'true'); }
+
+        // ---------- 增加资金功能 ----------
+        const addFundsBtn = document.getElementById('add-funds-btn');
+        const addAmountInput = document.getElementById('add-amount');
+        const addFundsMsg = document.getElementById('add-funds-message');
+
+        async function addFunds() {
+            let amount = parseFloat(addAmountInput.value);
+            if (isNaN(amount) || amount <= 0) {
+                addFundsMsg.innerText = '❌ 请输入正数金额';
+                addFundsMsg.style.color = 'var(--negative)';
+                return;
+            }
+            if (amount > 10000) {
+                addFundsMsg.innerText = '❌ 单次最多添加 $10,000';
+                addFundsMsg.style.color = 'var(--negative)';
+                return;
+            }
+            addFundsMsg.innerText = '处理中...';
+            addFundsBtn.disabled = true;
+            try {
+                const res = await fetch('/api/add_funds', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ amount: amount })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    addFundsMsg.innerText = data.message;
+                    addFundsMsg.style.color = 'var(--positive)';
+                    // 更新现金余额显示
+                    document.getElementById('cash').innerHTML = `$${data.new_cash.toFixed(2)}`;
+                    // 刷新总资产等
+                    await loadPortfolio();
+                    await drawPortfolioHistory();
+                } else {
+                    addFundsMsg.innerText = '❌ ' + (data.error || '增加资金失败');
+                    addFundsMsg.style.color = 'var(--negative)';
+                }
+            } catch (error) {
+                addFundsMsg.innerText = '❌ 网络错误，请稍后再试';
+                addFundsMsg.style.color = 'var(--negative)';
+            } finally {
+                addFundsBtn.disabled = false;
+                setTimeout(() => { addFundsMsg.innerText = ''; }, 3000);
+            }
+        }
+        if (addFundsBtn) {
+            addFundsBtn.addEventListener('click', addFunds);
         }
 
-        // --- Live polling & init ---
-        function startPolling() { if (pollingInterval) clearInterval(pollingInterval); pollingInterval = setInterval(async () => { await refreshCurrentPrice(); }, 10000); }
-        function handleResize() { if (priceChart) priceChart.resize(); }
+        // Polling & init
+        function startPolling() { if (pollingInterval) clearInterval(pollingInterval); pollingInterval = setInterval(refreshCurrentPrice, 15000); }
         window.onload = async () => {
             await loadPopularStocks();
+            await loadWatchlist();
             await loadPortfolio();
             await loadHistory();
+            await drawPortfolioHistory();
             await selectTicker('AAPL');
+            await loadAIStats();
             startPolling();
-            document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
-            window.addEventListener('resize', handleResize);
+            document.getElementById('stock-search').addEventListener('keypress', e => { if (e.key === 'Enter') searchStocks(); });
         };
-        document.getElementById('stock-search').addEventListener('keypress', e => { if (e.key === 'Enter') searchStocks(); });
     </script>
 </body>
 </html>

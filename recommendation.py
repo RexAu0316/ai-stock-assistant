@@ -1,19 +1,33 @@
 import data_fetcher
 import sentiment
+import collaborative_filtering
 
 STOCK_POOL = {
+    # 低波动性
     'JNJ': {'name': 'Johnson & Johnson', 'sector': 'Healthcare', 'volatility': 'low'},
     'KO': {'name': 'Coca-Cola', 'sector': 'Consumer Staples', 'volatility': 'low'},
     'PG': {'name': 'Procter & Gamble', 'sector': 'Consumer Staples', 'volatility': 'low'},
     'WMT': {'name': 'Walmart', 'sector': 'Consumer Defensive', 'volatility': 'low'},
+    'PEP': {'name': 'PepsiCo', 'sector': 'Consumer Staples', 'volatility': 'low'},
+    'MCD': {'name': 'McDonald\'s', 'sector': 'Consumer Cyclical', 'volatility': 'low'},
+    'ABT': {'name': 'Abbott Laboratories', 'sector': 'Healthcare', 'volatility': 'low'},
+    # 中波动性
     'AAPL': {'name': 'Apple', 'sector': 'Technology', 'volatility': 'medium'},
     'MSFT': {'name': 'Microsoft', 'sector': 'Technology', 'volatility': 'medium'},
     'V': {'name': 'Visa', 'sector': 'Financial', 'volatility': 'medium'},
     'JPM': {'name': 'JPMorgan Chase', 'sector': 'Financial', 'volatility': 'medium'},
+    'NFLX': {'name': 'Netflix', 'sector': 'Communication Services', 'volatility': 'medium'},
+    'ADBE': {'name': 'Adobe', 'sector': 'Technology', 'volatility': 'medium'},
+    'CRM': {'name': 'Salesforce', 'sector': 'Technology', 'volatility': 'medium'},
+    'TXN': {'name': 'Texas Instruments', 'sector': 'Technology', 'volatility': 'medium'},
+    # 高波动性
     'TSLA': {'name': 'Tesla', 'sector': 'Consumer Cyclical', 'volatility': 'high'},
     'NVDA': {'name': 'NVIDIA', 'sector': 'Technology', 'volatility': 'high'},
     'MRNA': {'name': 'Moderna', 'sector': 'Healthcare', 'volatility': 'high'},
     'SHOP': {'name': 'Shopify', 'sector': 'Technology', 'volatility': 'high'},
+    'AMD': {'name': 'Advanced Micro Devices', 'sector': 'Technology', 'volatility': 'high'},
+    'UBER': {'name': 'Uber Technologies', 'sector': 'Technology', 'volatility': 'high'},
+    'COIN': {'name': 'Coinbase', 'sector': 'Financial', 'volatility': 'high'},
 }
 
 def get_stocks_by_risk(risk_tolerance):
@@ -44,7 +58,7 @@ def generate_reason(ticker, stock_info, sentiment_score, user):
         reason += "适合您的投资组合。"
     return reason
 
-def get_recommendations(user, limit=3):
+def get_recommendations(user, limit=5):
     risk = user.risk_tolerance if user.risk_tolerance else 'moderate'
     tickers = get_stocks_by_risk(risk)[:limit]
     recs = []
@@ -54,17 +68,22 @@ def get_recommendations(user, limit=3):
             continue
         news = sentiment.get_news_with_sentiment(ticker)
         avg_sentiment = sum(n['sentiment'] for n in news) / len(news) if news else 0
-        
-        # 置信度计算（简单规则）
+
         confidence = 0.5
-        if abs(avg_sentiment) > 0.2:
-            confidence += 0.2
+        sent_boost = 0.2 if abs(avg_sentiment) > 0.2 else 0
+        pe_boost = 0
         pe = stock_info.get('pe_ratio')
         if pe != 'N/A' and isinstance(pe, (int, float)) and 5 < pe < 50:
-            confidence += 0.1
+            pe_boost = 0.1
+        confidence += sent_boost + pe_boost
         confidence = min(1.0, max(0.0, confidence))
-        
-        # 生成详细理由（结构化的）
+
+        confidence_breakdown = {
+            'base': 0.5,
+            'sentiment': sent_boost,
+            'pe': pe_boost
+        }
+
         detailed = {
             'risk_profile': risk,
             'sentiment_score': round(avg_sentiment, 2),
@@ -74,7 +93,7 @@ def get_recommendations(user, limit=3):
             'sector': STOCK_POOL[ticker]['sector'],
             'volatility': STOCK_POOL[ticker]['volatility']
         }
-        
+
         recs.append({
             'ticker': ticker,
             'name': STOCK_POOL[ticker]['name'],
@@ -86,8 +105,31 @@ def get_recommendations(user, limit=3):
             'avg_sentiment': round(avg_sentiment, 3),
             'sentiment_label': get_sentiment_label(avg_sentiment),
             'confidence': round(confidence, 2),
+            'confidence_breakdown': confidence_breakdown,
             'reason': generate_reason(ticker, stock_info, avg_sentiment, user) + f" 置信度{round(confidence*100)}%。",
             'detailed': detailed,
             'note': stock_info.get('note')
         })
+
+    cf_tickers = collaborative_filtering.get_collaborative_recommendations(user, top_n=2)
+    for ticker in cf_tickers:
+        if ticker not in [r['ticker'] for r in recs] and ticker in STOCK_POOL:
+            stock_info = data_fetcher.get_stock_info(ticker)
+            if stock_info:
+                recs.append({
+                    'ticker': ticker,
+                    'name': STOCK_POOL[ticker]['name'],
+                    'sector': STOCK_POOL[ticker]['sector'],
+                    'current_price': stock_info['current_price'],
+                    'change': stock_info['change'],
+                    'change_percent': stock_info['change_percent'],
+                    'pe_ratio': stock_info['pe_ratio'],
+                    'avg_sentiment': 0,
+                    'sentiment_label': '➖ 中性',
+                    'confidence': 0.4,
+                    'confidence_breakdown': {'base': 0.4, 'sentiment': 0, 'pe': 0},
+                    'reason': '其他与您相似的用户也关注此股票。',
+                    'detailed': {},
+                    'note': stock_info.get('note')
+                })
     return recs

@@ -1,9 +1,40 @@
 from news_fetcher import get_alpha_news
-from textblob import TextBlob
+import importlib.util
+
+# ---------- FinBERT 集成 ----------
+# 尝试导入 FinBERT，如果失败则降级到 TextBlob
+finbert_available = importlib.util.find_spec("transformers") is not None
+if finbert_available:
+    try:
+        from finbert_sentiment import finbert_sentiment
+        print("✅ FinBERT 已加载，将使用深度学习情感分析")
+    except Exception as e:
+        finbert_available = False
+        print(f"⚠️ FinBERT 导入失败，降级到 TextBlob: {e}")
+else:
+    from textblob import TextBlob
+    print("ℹ️ transformers 未安装，使用 TextBlob 作为情感分析引擎")
+
+def get_sentiment_from_text(text):
+    """统一的情感分析接口，优先使用 FinBERT，降级使用 TextBlob"""
+    if finbert_available:
+        try:
+            result = finbert_sentiment(text)
+            return result['score']  # FinBERT 返回 -1 到 1 之间的分数
+        except Exception as e:
+            print(f"FinBERT 分析失败，降级到 TextBlob: {e}")
+            # 降级
+            blob = TextBlob(text)
+            return blob.sentiment.polarity
+    else:
+        blob = TextBlob(text)
+        return blob.sentiment.polarity
 
 def get_news_with_sentiment(ticker):
+    """获取新闻并计算情感分数（FinBERT 优先）"""
     news_list = get_alpha_news(ticker)
     
+    # 如果没有真实新闻，使用模拟新闻（保持原有逻辑，但用 FinBERT/TextBlob 分析）
     if not news_list:
         mock_db = {
             'AAPL': [
@@ -34,7 +65,7 @@ def get_news_with_sentiment(ticker):
         ])
         news_list = []
         for title in titles:
-            score = TextBlob(title).sentiment.polarity
+            score = get_sentiment_from_text(title)
             news_list.append({
                 'title': title,
                 'overall_sentiment_score': score,
@@ -42,6 +73,7 @@ def get_news_with_sentiment(ticker):
                 'url': '#'
             })
     
+    # 处理结果（无论真实还是模拟新闻）
     results = []
     for item in news_list:
         score = item['overall_sentiment_score']

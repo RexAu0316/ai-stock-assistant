@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>AI 策略回测 | AI Stock Assistant</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .result-metric {
+            display: inline-block;
+            width: 180px;
+            margin: 0.5rem;
+            padding: 0.75rem;
+            background: var(--hover-bg);
+            border-radius: 0.75rem;
+            text-align: center;
+        }
+        .result-metric h3 {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+        .result-metric p {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .chart-container {
+            height: 400px;
+            margin-top: 1rem;
+        }
+        .backtest-controls {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            margin-top: 1rem;
+        }
+        .backtest-controls > div {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .backtest-controls input, .backtest-controls select {
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+        }
+        @media (max-width: 640px) {
+            .result-metric { width: 150px; }
+            .backtest-controls { flex-direction: column; align-items: stretch; }
+        }
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="/">🏠 首页</a>
+        {% if current_user.is_authenticated %}
+            <span>👤 {{ current_user.username }}</span>
+            <a href="/profile">📋 个人中心</a>
+            <a href="/trade">📊 模拟交易</a>
+            <a href="/watchlist">📋 自选股</a>
+            <a href="/learn">📚 学习中心</a>
+            <a href="/compare">📊 比较</a>
+            <a href="/backtest" class="active">📈 回测</a>
+            <a href="/quiz">📝 测验</a>
+            <a href="/logout">🚪 登出</a>
+        {% else %}
+            <a href="/login">🔑 登录</a>
+            <a href="/register">📝 注册</a>
+        {% endif %}
+        <button class="theme-toggle" id="theme-toggle">🌙 暗色</button>
+    </div>
+
+    <div class="container">
+        <div class="card">
+            <h1>📈 AI 推荐策略回测</h1>
+            <p>模拟策略：每天买入当日推荐的 <strong>前3只股票</strong>（根据您的风险偏好），持有 N 天后卖出。初始资金 $10,000。</p>
+            <div class="backtest-controls">
+                <div><label>开始日期</label><input type="date" id="start-date" value="2024-01-01"></div>
+                <div><label>结束日期</label><input type="date" id="end-date" value="2024-12-31"></div>
+                <div><label>持有天数</label><input type="number" id="hold-days" value="1" min="1" max="30" style="width: 80px;"></div>
+                <div><label>基准代码</label><input type="text" id="benchmark" value="SPY" style="width: 100px;"></div>
+                <div><button onclick="runBacktest()" style="margin-top: 1.2rem;">开始回测</button></div>
+            </div>
+        </div>
+
+        <div id="results" style="display:none;">
+            <div class="card">
+                <h2>回测结果</h2>
+                <div id="metrics"></div>
+                <div class="chart-container"><canvas id="equityChart"></canvas></div>
+            </div>
+            <div class="card">
+                <h3>📋 逐笔交易记录</h3>
+                <div style="overflow-x: auto;"><table id="trades-table"><thead><tr><th>日期</th><th>买入股票</th><th>平均买入价</th><th>平均卖出价</th><th>收益率</th></tr></thead><tbody></tbody></table></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let equityChart = null;
+
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            document.getElementById('theme-toggle').innerHTML = theme === 'dark' ? '☀️ 亮色' : '🌙 暗色';
+        }
+        function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            setTheme(cur === 'light' ? 'dark' : 'light');
+        }
+        const saved = localStorage.getItem('theme');
+        if (saved) setTheme(saved);
+        else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
+        else setTheme('light');
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+
+        async function runBacktest() {
+            const start = document.getElementById('start-date').value;
+            const end = document.getElementById('end-date').value;
+            const holdDays = document.getElementById('hold-days').value;
+            const benchmark = document.getElementById('benchmark').value;
+            if (!start || !end) { alert('请选择起止日期'); return; }
+            document.getElementById('results').style.display = 'block';
+            const tbody = document.querySelector('#trades-table tbody');
+            tbody.innerHTML = '<tr><td colspan="5">加载中...</td></tr>';
+            try {
+                const url = `/api/backtest?start=${start}&end=${end}&hold_days=${holdDays}&benchmark=${benchmark}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                // 显示指标
+                const totalReturn = data.total_return;
+                document.getElementById('metrics').innerHTML = `
+                    <div class="result-metric"><h3>总收益率</h3><p class="${totalReturn>=0?'positive':'negative'}">${(totalReturn*100).toFixed(2)}%</p></div>
+                    <div class="result-metric"><h3>年化收益率</h3><p>${(data.annual_return*100).toFixed(2)}%</p></div>
+                    <div class="result-metric"><h3>夏普比率</h3><p>${data.sharpe_ratio.toFixed(2)}</p></div>
+                    <div class="result-metric"><h3>最大回撤</h3><p>${(data.max_drawdown*100).toFixed(2)}%</p></div>
+                    <div class="result-metric"><h3>胜率</h3><p>${(data.win_rate*100).toFixed(1)}%</p></div>
+                    <div class="result-metric"><h3>基准收益率</h3><p class="${data.benchmark_return && data.benchmark_return>=0?'positive':'negative'}">${data.benchmark_return ? (data.benchmark_return*100).toFixed(2)+'%' : 'N/A'}</p></div>
+                `;
+                // 净值曲线
+                const ctx = document.getElementById('equityChart').getContext('2d');
+                if (equityChart) equityChart.destroy();
+                equityChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: data.dates,
+                        datasets: [{
+                            label: '策略净值 ($)',
+                            data: data.equity_curve,
+                            borderColor: 'var(--primary)',
+                            backgroundColor: 'rgba(59,130,246,0.1)',
+                            fill: true,
+                            tension: 0.2,
+                            pointRadius: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        plugins: { tooltip: { callbacks: { label: ctx => `$${ctx.raw.toFixed(2)}` } } },
+                        scales: { y: { ticks: { callback: v => '$' + v } } }
+                    }
+                });
+                // 交易表格
+                let html = '';
+                data.trades.forEach(t => {
+                    const returnClass = t.return_pct >= 0 ? 'positive' : 'negative';
+                    html += `<tr>
+                        <td>${t.date}</td>
+                        <td>${t.tickers.join(', ')}</td>
+                        <td>$${t.buy_price_avg}</td>
+                        <td>$${t.sell_price_avg}</td>
+                        <td class="${returnClass}">${t.return_pct.toFixed(2)}%</td>
+                    </tr>`;
+                });
+                tbody.innerHTML = html || '<tr><td colspan="5">无交易记录</td></tr>';
+            } catch(err) {
+                tbody.innerHTML = `<tr><td colspan="5" class="warning">回测失败: ${err.message}</td></tr>`;
+            }
+        }
+        window.onload = () => {
+            const today = new Date();
+            const oneYearAgo = new Date(today);
+            oneYearAgo.setFullYear(today.getFullYear() - 1);
+            document.getElementById('start-date').value = oneYearAgo.toISOString().split('T')[0];
+            document.getElementById('end-date').value = today.toISOString().split('T')[0];
+            runBacktest();
+        };
+    </script>
+</body>
+</html>

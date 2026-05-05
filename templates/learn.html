@@ -1,58 +1,496 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh">
 <head>
-    <title>学习中心 - 股票术语</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>学习中心 | AI Stock Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
-        body { font-family: Arial; padding: 20px; max-width: 800px; margin: auto; }
-        .nav { margin-bottom: 20px; }
-        .term-card {
-            background: #f9f9f9;
-            border-left: 4px solid #007bff;
-            padding: 15px;
-            margin-bottom: 20px;
-            border-radius: 0 8px 8px 0;
+        /* 学习中心特有样式 */
+        .level-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+            flex-wrap: wrap;
         }
-        .term-title {
-            font-size: 1.2em;
-            font-weight: bold;
-            color: #007bff;
+        .level-tab {
+            background: transparent;
+            border: none;
+            padding: 0.5rem 1.5rem;
+            border-radius: 2rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: all 0.2s;
         }
-        .term-def {
-            margin-top: 8px;
-            color: #333;
+        .level-tab.active {
+            background: var(--primary);
+            color: white;
+        }
+        .level-content {
+            display: none;
+        }
+        .level-content.active {
+            display: block;
+        }
+        .lesson-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 1.25rem;
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .lesson-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        .lesson-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .lesson-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .lesson-badge {
+            background: var(--hover-bg);
+            padding: 0.25rem 0.75rem;
+            border-radius: 2rem;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+        .lesson-content {
+            color: var(--text-secondary);
+            line-height: 1.5;
+            margin: 1rem 0;
+        }
+        .lesson-actions {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+        .btn-complete {
+            background: var(--positive-bg);
+            color: var(--positive);
+            border: 1px solid var(--positive);
+            padding: 0.4rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-complete.completed {
+            background: var(--positive);
+            color: white;
+            border-color: var(--positive);
+        }
+        .btn-quiz {
+            background: var(--primary-light);
+            color: var(--primary);
+            border: 1px solid var(--primary);
+            padding: 0.4rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-quiz:hover {
+            background: var(--primary);
+            color: white;
+        }
+        .progress-section {
+            background: var(--hover-bg);
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-bottom: 2rem;
+        }
+        .progress-bar-container {
+            background: var(--border);
+            border-radius: 1rem;
+            height: 10px;
+            width: 100%;
+            margin: 0.5rem 0;
+        }
+        .progress-fill {
+            background: var(--primary);
+            width: 0%;
+            height: 10px;
+            border-radius: 1rem;
+            transition: width 0.3s;
+        }
+        .glossary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        .glossary-item {
+            background: var(--card-bg);
+            border-left: 4px solid var(--primary);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+        }
+        .glossary-term {
+            font-weight: 700;
+            color: var(--primary);
+        }
+        @media (max-width: 640px) {
+            .level-tab { padding: 0.3rem 1rem; font-size: 0.8rem; }
+            .lesson-title { font-size: 1rem; }
         }
     </style>
 </head>
 <body>
     <div class="nav">
-        <a href="/">🏠 首页</a> | <a href="/profile">👤 个人中心</a> | <a href="/trade">📊 模拟交易</a> | <a href="/watchlist">📋 自选股</a> | <a href="/learn">📚 学习中心</a> | <a href="/compare">📊 比较</a> | <a href="/logout">🚪 登出</a>
+        <a href="/">🏠 首页</a>
+        {% if current_user.is_authenticated %}
+            <span>👤 {{ current_user.username }}</span>
+            <a href="/profile">📋 个人中心</a>
+            <a href="/trade">📊 模拟交易</a>
+            <a href="/watchlist">📋 自选股</a>
+            <a href="/learn" class="active">📚 学习中心</a>
+            <a href="/compare">📊 比较</a>
+            <a href="/backtest">📈 回测</a>
+            <a href="/quiz">📝 测验</a>
+            <a href="/logout">🚪 登出</a>
+        {% else %}
+            <a href="/login">🔑 登录</a>
+            <a href="/register">📝 注册</a>
+        {% endif %}
+        <button class="theme-toggle" id="theme-toggle">🌙 暗色</button>
     </div>
-    <h1>📚 股票术语学习中心</h1>
-    <p>以下是一些基础金融术语的解释：</p>
 
-    <div class="term-card">
-        <div class="term-title">📈 市盈率 (P/E Ratio)</div>
-        <div class="term-def">市盈率 = 股价 / 每股收益。它反映投资者愿意为每1元净利润支付的价格。通常，高市盈率可能表示股票被高估，低市盈率可能表示被低估，但需结合行业分析。</div>
+    <div class="container">
+        <div class="card">
+            <h1>📚 结构化学习中心</h1>
+            <p>从零开始，系统学习股票投资。完成每个章节后标记为「已学」，获得专属进步徽章！</p>
+        </div>
+
+        <!-- 全局进度条 -->
+        <div class="progress-section">
+            <div style="display: flex; justify-content: space-between;">
+                <strong>📊 您的学习进度</strong>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="progress-bar-container">
+                <div class="progress-fill" id="global-progress-fill"></div>
+            </div>
+            <p style="font-size: 0.8rem; margin-top: 0.5rem;">✅ 标记已学的课程会保存到您的浏览器中（清除缓存会重置）。</p>
+        </div>
+
+        <!-- 级别选项卡 -->
+        <div class="level-tabs">
+            <button class="level-tab active" data-level="beginner">🌱 新手入门</button>
+            <button class="level-tab" data-level="intermediate">📈 中级进阶</button>
+            <button class="level-tab" data-level="advanced">🚀 高级策略</button>
+            <button class="level-tab" data-level="glossary">📖 术语速查</button>
+        </div>
+
+        <!-- 新手内容 -->
+        <div id="beginner" class="level-content active">
+            <div class="lesson-card" data-lesson-id="b1">
+                <div class="lesson-header">
+                    <span class="lesson-title">📘 股票是什么？</span>
+                    <span class="lesson-badge">5分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p>股票代表一家公司的部分所有权。当你买入股票，你就成为该公司的股东，有权分享公司利润（分红）和资产增值。股票在交易所交易，价格由供需决定。</p>
+                    <p><strong>💡 关键点：</strong> 股东不承担公司债务，但可能损失全部投资。股票是长期财富增长的重要工具。</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="b1">⭐ 标记为已学</button>
+                    <a href="/quiz" class="btn-quiz">📝 关联测验 →</a>
+                </div>
+            </div>
+
+            <div class="lesson-card" data-lesson-id="b2">
+                <div class="lesson-header">
+                    <span class="lesson-title">🏦 如何开户 & 买入第一支股票？</span>
+                    <span class="lesson-badge">8分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p><strong>步骤：</strong><br>
+                    1. 选择券商（对比佣金、最低入金、是否支持零股）。<br>
+                    2. 在线开户（提供身份证明、地址证明）。<br>
+                    3. 入金（银行转账或电汇）。<br>
+                    4. 搜索股票代码，选择数量，下单（市价单/限价单）。<br>
+                    5. 使用模拟交易练习（本平台提供 $10,000 虚拟资金）。</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="b2">⭐ 标记为已学</button>
+                    <a href="/trade" class="btn-quiz">🎮 去模拟交易 →</a>
+                </div>
+            </div>
+
+            <div class="lesson-card" data-lesson-id="b3">
+                <div class="lesson-header">
+                    <span class="lesson-title">📊 看懂报价：价格、涨跌幅、成交量</span>
+                    <span class="lesson-badge">6分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p><strong>最新价：</strong> 最后一笔成交价格。<br>
+                    <strong>涨跌幅：</strong> (当前价 - 昨收) / 昨收 × 100%。红色为涨，绿色为跌。<br>
+                    <strong>成交量：</strong> 当天成交股数，放量上涨/下跌常表示趋势强化。<br>
+                    <strong>买卖盘口：</strong> 卖出价（Ask）是你能立即买入的价格；买入价（Bid）是你能立即卖出的价格。</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="b3">⭐ 标记为已学</button>
+                    <a href="/compare" class="btn-quiz">📊 股票比较工具 →</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中级内容 -->
+        <div id="intermediate" class="level-content">
+            <div class="lesson-card" data-lesson-id="i1">
+                <div class="lesson-header">
+                    <span class="lesson-title">📈 技术分析入门：RSI & MACD</span>
+                    <span class="lesson-badge">10分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p><strong>RSI（相对强弱指数）</strong>：0-100。>70 超买（可能下跌），<30 超卖（可能上涨）。<br>
+                    <strong>MACD（指数平滑移动平均线）</strong>：快线（DIF）上穿慢线（DEA）为金叉（买入信号），下穿为死叉（卖出信号）。<br>
+                    在平台的「股票查询」中可实时查看这些指标。</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="i1">⭐ 标记为已学</button>
+                    <a href="/" class="btn-quiz">🔍 试试查询 AAPL 的技术指标 →</a>
+                </div>
+            </div>
+
+            <div class="lesson-card" data-lesson-id="i2">
+                <div class="lesson-header">
+                    <span class="lesson-title">💰 基本面分析：市盈率 & 市净率</span>
+                    <span class="lesson-badge">8分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p><strong>市盈率（P/E）</strong> = 股价 / 每股收益。高市盈率可能代表高增长预期，但也可能是高估。<br>
+                    <strong>市净率（P/B）</strong> = 股价 / 每股净资产。P/B < 1 可能代表股价低于公司清算价值。<br>
+                    <strong>使用建议：</strong> 与同行业公司对比，不要单独使用。</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="i2">⭐ 标记为已学</button>
+                    <a href="/compare" class="btn-quiz">📊 比较不同行业的市盈率 →</a>
+                </div>
+            </div>
+
+            <div class="lesson-card" data-lesson-id="i3">
+                <div class="lesson-header">
+                    <span class="lesson-title">📰 新闻情感分析：如何使用AI情绪分数</span>
+                    <span class="lesson-badge">5分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p>平台使用 FinBERT 模型分析新闻标题，给出 -1（负面）到 +1（正面）的情感分数。<br>
+                    <strong>用法：</strong> 正面情感 + 技术指标走强 → 潜在买入机会；负面情感 + 技术破位 → 考虑回避。<br>
+                    注意：情感只是参考，需结合其他分析。</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="i3">⭐ 标记为已学</button>
+                    <a href="/" class="btn-quiz">📰 查询 TSLA 新闻情感 →</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 高级内容 -->
+        <div id="advanced" class="level-content">
+            <div class="lesson-card" data-lesson-id="a1">
+                <div class="lesson-header">
+                    <span class="lesson-title">🛡️ 风险管理：仓位控制 & 止损策略</span>
+                    <span class="lesson-badge">7分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p><strong>仓位控制：</strong> 单只股票不超过总资金的 5-10%。<br>
+                    <strong>止损：</strong> 买入前设定一个价格（例如 -8%），触发后无条件卖出，防止亏损扩大。<br>
+                    <strong>分散投资：</strong> 不同行业、不同资产类别（股票+债券）。<br>
+                    💡 模拟交易中练习止损纪律！</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="a1">⭐ 标记为已学</button>
+                    <a href="/trade" class="btn-quiz">🎯 在模拟交易中设置止损单 →</a>
+                </div>
+            </div>
+
+            <div class="lesson-card" data-lesson-id="a2">
+                <div class="lesson-header">
+                    <span class="lesson-title">📉 回测策略：如何验证交易想法</span>
+                    <span class="lesson-badge">6分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p>回测是用历史数据测试交易策略的收益率和风险。本平台提供「AI 推荐策略回测」，可设定持有天数，对比基准（如 SPY）。<br>
+                    <strong>关键指标：</strong> 总收益率、夏普比率（风险调整后收益）、最大回撤（最坏情况亏损）。<br>
+                    只有经过回测验证的策略才值得实盘使用。</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="a2">⭐ 标记为已学</button>
+                    <a href="/backtest" class="btn-quiz">📈 立即体验回测 →</a>
+                </div>
+            </div>
+
+            <div class="lesson-card" data-lesson-id="a3">
+                <div class="lesson-header">
+                    <span class="lesson-title">🤖 AI 推荐系统原理与置信度解读</span>
+                    <span class="lesson-badge">8分钟</span>
+                </div>
+                <div class="lesson-content">
+                    <p>平台结合三个维度推荐股票：<br>
+                    - 您的风险偏好（问卷结果）<br>
+                    - 新闻情感分析（FinBERT）<br>
+                    - 协同过滤（相似用户的行为）<br>
+                    置信度越高，AI 对涨势越有信心。可在「个人中心」查看 AI 推荐的历史准确率。</p>
+                </div>
+                <div class="lesson-actions">
+                    <button class="btn-complete" data-id="a3">⭐ 标记为已学</button>
+                    <a href="/profile" class="btn-quiz">📊 查看您的 AI 表现追踪 →</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 术语速查（Glossary） -->
+        <div id="glossary" class="level-content">
+            <div class="glossary-grid">
+                <div class="glossary-item"><div class="glossary-term">市盈率 (P/E)</div>股价 ÷ 每股收益。衡量估值高低。</div>
+                <div class="glossary-item"><div class="glossary-term">市净率 (P/B)</div>股价 ÷ 每股净资产。小于1可能低估。</div>
+                <div class="glossary-item"><div class="glossary-term">RSI</div>相对强弱指数，>70超买，<30超卖。</div>
+                <div class="glossary-item"><div class="glossary-term">MACD</div>快线上穿慢线为金叉（买入信号）。</div>
+                <div class="glossary-item"><div class="glossary-term">股息率</div>每股分红 ÷ 股价，现金回报率。</div>
+                <div class="glossary-item"><div class="glossary-term">最大回撤</div>历史最高点到最低点的跌幅，衡量风险。</div>
+                <div class="glossary-item"><div class="glossary-term">夏普比率</div>超额收益 ÷ 波动率，越高越好。</div>
+                <div class="glossary-item"><div class="glossary-term">阿尔法 (Alpha)</div>策略超越基准的收益。</div>
+                <div class="glossary-item"><div class="glossary-term">贝塔 (Beta)</div>股票相对于大盘的波动程度。</div>
+                <div class="glossary-item"><div class="glossary-term">限价单</div>指定价格成交，不保证立即成交。</div>
+                <div class="glossary-item"><div class="glossary-term">市价单</div>按当前市价立即成交，但可能有滑点。</div>
+                <div class="glossary-item"><div class="glossary-term">ETF</div>交易型开放式指数基金，一篮子股票。</div>
+            </div>
+            <div style="margin-top: 2rem; text-align: center;">
+                <a href="/quiz" class="btn-quiz" style="padding: 0.6rem 1.8rem;">🚀 参加综合测验 →</a>
+            </div>
+        </div>
     </div>
-    <div class="term-card">
-        <div class="term-title">📊 市净率 (P/B Ratio)</div>
-        <div class="term-def">市净率 = 股价 / 每股净资产。用于衡量股票价格是否低于公司账面价值。通常市净率低于1可能表示股票被低估。</div>
-    </div>
-    <div class="term-card">
-        <div class="term-title">📉 波动率 (Volatility)</div>
-        <div class="term-def">衡量资产价格变动的剧烈程度。高波动率意味着价格波动大，风险较高；低波动率则相对稳定。</div>
-    </div>
-    <div class="term-card">
-        <div class="term-title">📐 RSI (相对强弱指数)</div>
-        <div class="term-def">RSI 衡量近期价格变动的速度和幅度，范围0-100。通常 RSI >70 表示超买（可能回调），RSI <30 表示超卖（可能反弹）。</div>
-    </div>
-    <div class="term-card">
-        <div class="term-title">📈 MACD (指数平滑异同移动平均线)</div>
-        <div class="term-def">由快线、慢线和柱状图组成。当快线上穿慢线时，为买入信号；下穿时为卖出信号。</div>
-    </div>
-    <div class="term-card">
-        <div class="term-title">💰 股息率 (Dividend Yield)</div>
-        <div class="term-def">每股股息除以股价，反映投资者每年能获得的现金回报率。适合追求稳定收入的投资者。</div>
-    </div>
+
+    <script>
+        // 主题切换（与全局保持一致）
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            const btn = document.getElementById('theme-toggle');
+            btn.innerHTML = theme === 'dark' ? '☀️ 亮色' : '🌙 暗色';
+        }
+        function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            setTheme(cur === 'light' ? 'dark' : 'light');
+        }
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme) setTheme(savedTheme);
+        else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
+        else setTheme('light');
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+
+        // ---------- 学习进度管理 (localStorage) ----------
+        const STORAGE_KEY = 'learn_progress';
+        // 所有课程ID列表（手动维护）
+        const allLessonIds = ['b1', 'b2', 'b3', 'i1', 'i2', 'i3', 'a1', 'a2', 'a3'];
+
+        function loadProgress() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                return JSON.parse(stored);
+            } else {
+                const defaultProgress = {};
+                allLessonIds.forEach(id => { defaultProgress[id] = false; });
+                return defaultProgress;
+            }
+        }
+
+        function saveProgress(progress) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+        }
+
+        function updateUIFromProgress() {
+            const progress = loadProgress();
+            // 更新按钮样式
+            document.querySelectorAll('.btn-complete').forEach(btn => {
+                const lessonId = btn.getAttribute('data-id');
+                if (progress[lessonId]) {
+                    btn.classList.add('completed');
+                    btn.textContent = '✅ 已学';
+                } else {
+                    btn.classList.remove('completed');
+                    btn.textContent = '⭐ 标记为已学';
+                }
+            });
+            // 更新全局进度条
+            const completedCount = allLessonIds.filter(id => progress[id]).length;
+            const percent = (completedCount / allLessonIds.length) * 100;
+            document.getElementById('progress-percent').innerText = `${percent.toFixed(0)}%`;
+            document.getElementById('global-progress-fill').style.width = `${percent}%`;
+        }
+
+        function markLessonCompleted(lessonId) {
+            const progress = loadProgress();
+            if (!progress[lessonId]) {
+                progress[lessonId] = true;
+                saveProgress(progress);
+                updateUIFromProgress();
+                // 简单动画提示
+                const btn = document.querySelector(`.btn-complete[data-id="${lessonId}"]`);
+                if (btn) {
+                    btn.style.transform = 'scale(0.95)';
+                    setTimeout(() => { btn.style.transform = ''; }, 150);
+                }
+            } else {
+                // 如果已经完成，允许取消？（可选）
+                // 这里为了用户体验，不做取消，但可以提示
+                alert('你已经学过这节课了！继续学习下一节吧 🎉');
+            }
+        }
+
+        // 绑定完成按钮事件
+        document.querySelectorAll('.btn-complete').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const lessonId = btn.getAttribute('data-id');
+                if (lessonId) markLessonCompleted(lessonId);
+            });
+        });
+
+        // 选项卡切换逻辑
+        const tabs = document.querySelectorAll('.level-tab');
+        const contents = document.querySelectorAll('.level-content');
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const level = tab.getAttribute('data-level');
+                // 切换激活样式
+                tabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                contents.forEach(content => content.classList.remove('active'));
+                const target = document.getElementById(level);
+                if (target) target.classList.add('active');
+            });
+        });
+
+        // 初始化加载进度数据
+        updateUIFromProgress();
+
+        // 额外：如果用户是第一次访问，展示个欢迎消息
+        if (!localStorage.getItem('learn_visited')) {
+            setTimeout(() => {
+                alert('📚 欢迎来到学习中心！完成任意课程后点击「标记为已学」，你的进步会保存下来。');
+            }, 500);
+            localStorage.setItem('learn_visited', 'true');
+        }
+    </script>
 </body>
 </html>
